@@ -1,0 +1,53 @@
+name: Build Unsigned iOS IPA
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Unsigned iOS App (Release / arm64)
+        run: |
+          set -o pipefail
+          if ! xcodebuild \
+            -project XiaohaBattery.xcodeproj \
+            -scheme XiaohaBattery \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee xcodebuild.log; then
+            grep -E "error:|BUILD FAILED" xcodebuild.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
+
+      - name: Package Unsigned IPA & SHA-256
+        run: |
+          mkdir -p Payload dist
+          cp -R build/Build/Products/Release-iphoneos/XiaohaBattery.app Payload/
+          zip -qry "dist/XiaohaBattery-1.0-unsigned.ipa" Payload
+          shasum -a 256 "dist/XiaohaBattery-1.0-unsigned.ipa" > "dist/XiaohaBattery-1.0-unsigned.ipa.sha256"
+          ls -lh dist/
+          cat "dist/XiaohaBattery-1.0-unsigned.ipa.sha256"
+
+      - name: Upload iOS IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: XiaohaBattery-unsigned-ipa
+          path: |
+            dist/XiaohaBattery-1.0-unsigned.ipa
+            dist/XiaohaBattery-1.0-unsigned.ipa.sha256
