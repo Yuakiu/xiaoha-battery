@@ -1,0 +1,129 @@
+//
+//  XiaohaBatteryWidgets.swift
+//  XiaohaBatteryWidgets
+//
+//  Widget extension hosting the Xiaoha Live Activity: Lock Screen
+//  presentation + Dynamic Island. The attributes type
+//  (XiaohaBatteryAttributes) is shared with the app target.
+//
+
+import ActivityKit
+import SwiftUI
+import WidgetKit
+
+@main
+struct XiaohaBatteryWidgets: WidgetBundle {
+    var body: some Widget {
+        XiaohaLiveActivityWidget()
+    }
+}
+
+// MARK: - Live Activity
+
+@available(iOS 16.1, *)
+struct XiaohaLiveActivityWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: XiaohaBatteryAttributes.self) { context in
+            // Lock Screen / banner presentation
+            XiaohaLockScreenView(context: context)
+                .activityBackgroundTint(Color.black.opacity(0.85))
+                .activitySystemActionForegroundColor(.cyan)
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("小哈")
+                            .font(.headline)
+                            .foregroundStyle(.cyan)
+                        Text(context.state.devicePrefix)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                DynamicIslandExpandedRegion(.trailing) {
+                    Text("\(context.state.percent)%")
+                        .font(.title.weight(.bold).monospacedDigit())
+                        .foregroundStyle(.green)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    HStack {
+                        Label("RSSI \(context.state.rssi) dBm", systemImage: "antenna.radiowaves.left.and.right")
+                        Spacer()
+                        Text("更新于 \(context.state.updatedAt, format: .dateTime.hour().minute().second())")
+                    }
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                }
+            } compactLeading: {
+                Label("小哈", systemImage: "bolt.batteryblock")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.cyan)
+            } compactTrailing: {
+                Text("\(context.state.percent)%")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(.green)
+            } minimal: {
+                Image(systemName: batterySymbolName(for: context.state.percent))
+                    .foregroundStyle(.green)
+            }
+            .keylineTint(.cyan)
+        }
+    }
+}
+
+// MARK: - Lock Screen presentation
+
+@available(iOS 16.1, *)
+private struct XiaohaLockScreenView: View {
+    let context: ActivityViewContext<XiaohaBatteryAttributes>
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: batterySymbolName(for: context.state.percent))
+                .font(.title2)
+                .foregroundStyle(.green)
+                .frame(width: 40, height: 40)
+                .background(Color.white.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("小哈 \(context.state.percent)%")
+                    .font(.headline.monospacedDigit())
+                    .foregroundStyle(.cyan)
+                Text(context.state.devicePrefix)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer()
+
+            VStack(alignment: .trailing, spacing: 3) {
+                Text("\(context.state.percent)%")
+                    .font(.subheadline.monospacedDigit().weight(.semibold))
+                    .foregroundStyle(.green)
+                Text("RSSI \(context.state.rssi) dBm")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                Text(context.state.updatedAt, format: .dateTime.hour().minute().second())
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .padding(14)
+    }
+}
+
+// MARK: - Helpers
+
+/// SF Symbol battery glyph roughly matching the charge level.
+private func batterySymbolName(for percent: Int) -> String {
+    switch percent {
+    case 88...100: return "battery.100"
+    case 63..<88: return "battery.75"
+    case 38..<63: return "battery.50"
+    case 13..<38: return "battery.25"
+    default: return "battery.0"
+    }
+}

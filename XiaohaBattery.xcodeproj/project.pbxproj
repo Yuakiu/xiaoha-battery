@@ -1,0 +1,438 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		DD0000000000000000000001 /* XiaohaBatteryApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000001 /* XiaohaBatteryApp.swift */; };
+		DD0000000000000000000002 /* XiaohaAdvertisementParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000002 /* XiaohaAdvertisementParser.swift */; };
+		DD0000000000000000000003 /* XiaohaScanner.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000003 /* XiaohaScanner.swift */; };
+		DD0000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000004 /* ContentView.swift */; };
+		DD0000000000000000000005 /* XiaohaBatteryAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */; };
+		DD0000000000000000000006 /* XiaohaLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000000A /* XiaohaLiveActivityManager.swift */; };
+		DD0000000000000000000011 /* XiaohaBatteryWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000000B /* XiaohaBatteryWidgets.swift */; };
+		DD0000000000000000000012 /* XiaohaBatteryAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */; };
+		DD0000000000000000000021 /* XiaohaBatteryWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000003 /* XiaohaBatteryWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		AB0000000000000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = AA0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BB0000000000000000000004;
+			remoteInfo = XiaohaBatteryWidgets;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		EE0000000000000000000004 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				DD0000000000000000000021 /* XiaohaBatteryWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		BB0000000000000000000001 /* XiaohaBattery.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = XiaohaBattery.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BB0000000000000000000003 /* XiaohaBatteryWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = XiaohaBatteryWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CC0000000000000000000001 /* XiaohaBatteryApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaBatteryApp.swift; sourceTree = "<group>"; };
+		CC0000000000000000000002 /* XiaohaAdvertisementParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaAdvertisementParser.swift; sourceTree = "<group>"; };
+		CC0000000000000000000003 /* XiaohaScanner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaScanner.swift; sourceTree = "<group>"; };
+		CC0000000000000000000004 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		CC0000000000000000000005 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CC0000000000000000000006 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		CC0000000000000000000007 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		CC0000000000000000000008 /* build-ipa.yml */ = {isa = PBXFileReference; lastKnownFileType = text.yaml; path = "build-ipa.yml"; sourceTree = "<group>"; };
+		CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaBatteryAttributes.swift; sourceTree = "<group>"; };
+		CC000000000000000000000A /* XiaohaLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaLiveActivityManager.swift; sourceTree = "<group>"; };
+		CC000000000000000000000B /* XiaohaBatteryWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaBatteryWidgets.swift; sourceTree = "<group>"; };
+		CC000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		EE0000000000000000000002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE0000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		AA0000000000000000000002 = {
+			isa = PBXGroup;
+			children = (
+				AA0000000000000000000004 /* XiaohaBattery */,
+				AA0000000000000000000006 /* XiaohaBatteryWidgets */,
+				AA0000000000000000000005 /* workflows */,
+				CC0000000000000000000006 /* README.md */,
+				CC0000000000000000000007 /* LICENSE */,
+				AA0000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				BB0000000000000000000001 /* XiaohaBattery.app */,
+				BB0000000000000000000003 /* XiaohaBatteryWidgets.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000004 /* XiaohaBattery */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000001 /* XiaohaBatteryApp.swift */,
+				CC0000000000000000000002 /* XiaohaAdvertisementParser.swift */,
+				CC0000000000000000000003 /* XiaohaScanner.swift */,
+				CC0000000000000000000004 /* ContentView.swift */,
+				CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */,
+				CC000000000000000000000A /* XiaohaLiveActivityManager.swift */,
+				CC0000000000000000000005 /* Info.plist */,
+			);
+			path = XiaohaBattery;
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000005 /* workflows */ = {
+			isa = PBXGroup;
+			children = (
+				CC0000000000000000000008 /* build-ipa.yml */,
+			);
+			name = workflows;
+			path = ".github/workflows";
+			sourceTree = "<group>";
+		};
+		AA0000000000000000000006 /* XiaohaBatteryWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				CC000000000000000000000B /* XiaohaBatteryWidgets.swift */,
+				CC000000000000000000000C /* Info.plist */,
+			);
+			path = XiaohaBatteryWidgets;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		BB0000000000000000000002 /* XiaohaBattery */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF0000000000000000000004 /* Build configuration list for PBXNativeTarget "XiaohaBattery" */;
+			buildPhases = (
+				EE0000000000000000000001 /* Sources */,
+				EE0000000000000000000002 /* Frameworks */,
+				EE0000000000000000000003 /* Resources */,
+				EE0000000000000000000004 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				AB0000000000000000000002 /* PBXTargetDependency */,
+			);
+			name = XiaohaBattery;
+			productName = XiaohaBattery;
+			productReference = BB0000000000000000000001 /* XiaohaBattery.app */;
+			productType = "com.apple.product-type.application";
+		};
+		BB0000000000000000000004 /* XiaohaBatteryWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = FF0000000000000000000007 /* Build configuration list for PBXNativeTarget "XiaohaBatteryWidgets" */;
+			buildPhases = (
+				EE0000000000000000000005 /* Sources */,
+				EE0000000000000000000006 /* Frameworks */,
+				EE0000000000000000000007 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = XiaohaBatteryWidgets;
+			productName = XiaohaBatteryWidgets;
+			productReference = BB0000000000000000000003 /* XiaohaBatteryWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		AA0000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					BB0000000000000000000002 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+					BB0000000000000000000004 = {
+						CreatedOnToolsVersion = 16.0;
+					};
+				};
+			};
+			buildConfigurationList = FF0000000000000000000001 /* Build configuration list for PBXProject "XiaohaBattery" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				"zh-Hans",
+			);
+			mainGroup = AA0000000000000000000002;
+			productRefGroup = AA0000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				BB0000000000000000000002 /* XiaohaBattery */,
+				BB0000000000000000000004 /* XiaohaBatteryWidgets */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		EE0000000000000000000003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE0000000000000000000007 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		EE0000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD0000000000000000000001 /* XiaohaBatteryApp.swift in Sources */,
+				DD0000000000000000000002 /* XiaohaAdvertisementParser.swift in Sources */,
+				DD0000000000000000000003 /* XiaohaScanner.swift in Sources */,
+				DD0000000000000000000004 /* ContentView.swift in Sources */,
+				DD0000000000000000000005 /* XiaohaBatteryAttributes.swift in Sources */,
+				DD0000000000000000000006 /* XiaohaLiveActivityManager.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		EE0000000000000000000005 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				DD0000000000000000000011 /* XiaohaBatteryWidgets.swift in Sources */,
+				DD0000000000000000000012 /* XiaohaBatteryAttributes.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		AB0000000000000000000002 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BB0000000000000000000004 /* XiaohaBatteryWidgets */;
+			targetProxy = AB0000000000000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		FF0000000000000000000002 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				ONLY_ACTIVE_ARCH = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FF0000000000000000000003 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		FF0000000000000000000005 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaohaBattery/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FF0000000000000000000006 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaohaBattery/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		FF0000000000000000000008 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaohaBatteryWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		FF0000000000000000000009 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				CODE_SIGN_IDENTITY = "";
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = XiaohaBatteryWidgets/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		FF0000000000000000000001 /* Build configuration list for PBXProject "XiaohaBattery" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000000000000000000002 /* Debug */,
+				FF0000000000000000000003 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF0000000000000000000004 /* Build configuration list for PBXNativeTarget "XiaohaBattery" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000000000000000000005 /* Debug */,
+				FF0000000000000000000006 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		FF0000000000000000000007 /* Build configuration list for PBXNativeTarget "XiaohaBatteryWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				FF0000000000000000000008 /* Debug */,
+				FF0000000000000000000009 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = AA0000000000000000000001 /* Project object */;
+}
