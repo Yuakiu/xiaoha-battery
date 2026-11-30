@@ -46,7 +46,7 @@ NinebotDash 以 **GPLv3** 发布，本项目同样以 GPLv3 发布，完整许�
 
 ## 构建与安装
 
-- 工程：`XiaohaBattery.xcodeproj`，两个 Target：应用 `XiaohaBattery`（iOS 16.0+，iPhone 竖屏）与小组件扩展 `XiaohaBatteryWidgets`（承载实时活动，嵌入应用内）。
+- 工程：`XiaohaBattery.xcodeproj`，两个 Target：应用 `XiaohaBattery`（iOS 16.1+，iPhone 竖屏）与小组件扩展 `XiaohaBatteryWidgets`（承载实时活动，嵌入应用内）。
 - 本地构建：用 Xcode 打开工程直接运行即可（工程已配置为免签名构建，接真机调试时请改用自己的开发证书）。
 - CI 构建：推送到 `main` 分支或手动触发 `.github/workflows/build-ipa.yml`，在 macos-15 上以 `CODE_SIGNING_ALLOWED=NO` 构建 Release，并打包为未签名 IPA 工件 `XiaohaBattery-unsigned-ipa`（内含 `XiaohaBattery-1.0-unsigned.ipa` 与其 SHA-256）。
 - 安装未签名 IPA：需自行签名后安装，例如用 AltStore / SideStore 以个人 Apple ID 签名侧载，或使用自己的开发者证书重签后安装。未签名 IPA 无法直接安装到未越狱设备上。
