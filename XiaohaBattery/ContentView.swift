@@ -233,37 +233,47 @@ struct ContentView: View {
                 if scanner.xiaohaEnabled {
                     Divider()
 
-                    Picker("扫描周期", selection: $scanner.intervalSec) {
-                        Text("15秒").tag(15)
-                        Text("20秒（推荐）").tag(20)
-                        Text("30秒").tag(30)
-                        Text("1分钟").tag(60)
-                        Text("2分钟").tag(120)
-                        Text("3分钟").tag(180)
-                    }
-                    .pickerStyle(.menu)
-
-                    Divider()
-
-                    Button {
-                        scanner.scanNow()
-                    } label: {
-                        HStack(spacing: 8) {
-                            if scanner.isWindowScanning {
-                                ProgressView()
-                            } else {
-                                Image(systemName: "dot.radiowaves.left.and.right")
-                            }
-                            Text(scanner.isWindowScanning ? "正在扫描小哈电量…" : "立即扫一次")
-                                .fontWeight(.semibold)
+                    // 周期选择（左，浅蓝胶囊）与扫描按钮（右，灰胶囊）合并为一行，等高对齐
+                    HStack(spacing: 10) {
+                        Picker("扫描周期", selection: $scanner.intervalSec) {
+                            Text("15秒").tag(15)
+                            Text("20秒（推荐）").tag(20)
+                            Text("30秒").tag(30)
+                            Text("1分钟").tag(60)
+                            Text("2分钟").tag(120)
+                            Text("3分钟").tag(180)
                         }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                        .pickerStyle(.menu)
+                        .padding(.horizontal, 6)
+                        .frame(height: 44)
+                        .background(
+                            Color.blue.opacity(0.10),
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
+
+                        Button {
+                            scanner.scanNow()
+                        } label: {
+                            HStack(spacing: 8) {
+                                if scanner.isWindowScanning {
+                                    ProgressView()
+                                } else {
+                                    Image(systemName: "dot.radiowaves.left.and.right")
+                                }
+                                Text(scanner.isWindowScanning ? "正在扫描小哈电量…" : "立即扫一次")
+                                    .fontWeight(.semibold)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 44)
+                            .background(
+                                Color.gray.opacity(0.12),
+                                in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            )
+                        }
+                        .buttonStyle(.plain)
+                        .foregroundStyle(.primary)
+                        .disabled(scanner.isWindowScanning)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.cyan)
-                    .foregroundStyle(.black)
-                    .disabled(scanner.isWindowScanning)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -114,6 +114,13 @@ final class XiaohaScanner: NSObject, ObservableObject {
                 self?.liveActivityActive = active
             }
         }
+        liveActivityManager.staleIntervalProvider = { [weak self] in
+            guard let self else { return 300 }
+            // Safe: the BLE queue only ever asyncs to main, never syncs
+            // back, so a queue.sync from the main-side publish funnel
+            // (or from applySettings) cannot deadlock.
+            return self.queue.sync { self.effectiveIntervalLocked } * 3
+        }
         // didSet does not fire for values assigned in init — apply the
         // persisted settings (and any saved binding) once explicitly.
         applySettings()
@@ -515,6 +522,10 @@ extension XiaohaScanner: CBCentralManagerDelegate {
                 syncScanLocked()
             }
         } else {
+            // Bluetooth is gone, so no fresh reading can arrive: flag
+            // the Live Activity stale right away instead of letting it
+            // present the last percent as live.
+            liveActivityManager.markStale()
             backgroundScanActive = false
             stopCycleTimerLocked()
         }

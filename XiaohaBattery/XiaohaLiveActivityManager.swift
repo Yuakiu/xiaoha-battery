@@ -7,6 +7,10 @@
 //    enabled (or immediately on enable when a reading already exists),
 //  - updates it on subsequent readings, throttled to percent changes or
 //    at most one update per 60 seconds,
+//  - stamps every push with a staleDate (3x the expected scan interval,
+//    clamped to 5–15 minutes) so a battery that goes silent visibly goes
+//    stale instead of looking live forever; markStale() forces that
+//    state immediately when Bluetooth powers off,
 //  - ends it when scanning is disabled.
 //
 //  Everything is best-effort: if the user has Live Activities turned off
@@ -26,9 +30,16 @@ final class XiaohaLiveActivityManager {
     /// whether the activity is currently on the Lock Screen / Island.
     var onActivityStateChange: ((Bool) -> Void)?
 
+    /// Supplies the expected interval between readings, so each push can
+    /// carry a staleDate proportional to how often fresh data is due.
+    var staleIntervalProvider: (() -> TimeInterval)?
+
     private var hasActivity = false
-    private var lastPercent: Int?
+    private var lastState: XiaohaBatteryAttributes.ContentState?
     private var lastUpdateAt: Date = .distantPast
+    /// When the currently displayed content goes stale; a fresh reading
+    /// arriving at or past this point always pushes, throttle or not.
+    private var nextStaleAt: Date = .distantPast
 
     // MARK: - Public entry points (safe to call on any iOS 16.x)
 
@@ -45,8 +56,17 @@ final class XiaohaLiveActivityManager {
             endAvailable()
         } else {
             setActive(false)
-            lastPercent = nil
+            lastState = nil
             lastUpdateAt = .distantPast
+            nextStaleAt = .distantPast
+        }
+    }
+
+    /// Force the activity stale right now (e.g. Bluetooth powered off):
+    /// the last pushed state stays on screen but renders as stale.
+    func markStale() {
+        if #available(iOS 16.2, *) {
+            markStaleAvailable()
         }
     }
 
@@ -62,15 +82,24 @@ final class XiaohaLiveActivityManager {
             rssi: reading.rssi,
             updatedAt: reading.observedAt
         )
-        let content = ActivityContent(state: state, staleDate: nil)
+        // The activity goes stale after 3 missed reading cycles, but
+        // never sooner than 5 minutes or later than 15.
+        let staleIn = min(max(staleIntervalProvider?() ?? 300, 300), 900)
+        let staleDate = reading.observedAt.addingTimeInterval(staleIn)
+        let content = ActivityContent(state: state, staleDate: staleDate)
 
         if let activity = Activity<XiaohaBatteryAttributes>.activities.first {
             setActive(true)
-            let percentChanged = lastPercent != reading.percent
-            let stale = Date().timeIntervalSince(lastUpdateAt) >= 60
-            guard percentChanged || stale else { return }
-            lastPercent = reading.percent
+            let percentChanged = lastState?.percent != reading.percent
+            let throttleElapsed = Date().timeIntervalSince(lastUpdateAt) >= 60
+            // A reading that arrives once the displayed content is stale
+            // (or about to be) must always push, so freshness recovers
+            // immediately instead of waiting out the throttle.
+            let staleDue = Date() >= nextStaleAt
+            guard percentChanged || throttleElapsed || staleDue else { return }
+            lastState = state
             lastUpdateAt = Date()
+            nextStaleAt = staleDate
             Task {
                 await activity.update(content)
             }
@@ -81,13 +110,25 @@ final class XiaohaLiveActivityManager {
                     content: content,
                     pushType: nil
                 )
-                lastPercent = reading.percent
+                lastState = state
                 lastUpdateAt = Date()
+                nextStaleAt = staleDate
                 setActive(true)
             } catch {
                 // Live Activities disabled or limit reached — fail silently.
                 setActive(false)
             }
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private func markStaleAvailable() {
+        guard let activity = Activity<XiaohaBatteryAttributes>.activities.first,
+              let state = lastState else { return }
+        let content = ActivityContent(state: state, staleDate: Date())
+        nextStaleAt = Date()
+        Task {
+            await activity.update(content)
         }
     }
 
@@ -102,8 +143,9 @@ final class XiaohaLiveActivityManager {
             }
         }
         setActive(false)
-        lastPercent = nil
+        lastState = nil
         lastUpdateAt = .distantPast
+        nextStaleAt = .distantPast
     }
 
     private func setActive(_ active: Bool) {
