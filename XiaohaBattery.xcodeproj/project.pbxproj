@@ -13,6 +13,7 @@
 		DD0000000000000000000004 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000004 /* ContentView.swift */; };
 		DD0000000000000000000005 /* XiaohaBatteryAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */; };
 		DD0000000000000000000006 /* XiaohaLiveActivityManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000000A /* XiaohaLiveActivityManager.swift */; };
+		DD0000000000000000000007 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000000D /* Assets.xcassets */; };
 		DD0000000000000000000011 /* XiaohaBatteryWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC000000000000000000000B /* XiaohaBatteryWidgets.swift */; };
 		DD0000000000000000000012 /* XiaohaBatteryAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */; };
 		DD0000000000000000000021 /* XiaohaBatteryWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000003 /* XiaohaBatteryWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -57,6 +58,7 @@
 		CC000000000000000000000A /* XiaohaLiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaLiveActivityManager.swift; sourceTree = "<group>"; };
 		CC000000000000000000000B /* XiaohaBatteryWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XiaohaBatteryWidgets.swift; sourceTree = "<group>"; };
 		CC000000000000000000000C /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		CC000000000000000000000D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -108,6 +110,7 @@
 				CC0000000000000000000009 /* XiaohaBatteryAttributes.swift */,
 				CC000000000000000000000A /* XiaohaLiveActivityManager.swift */,
 				CC0000000000000000000005 /* Info.plist */,
+				CC000000000000000000000D /* Assets.xcassets */,
 			);
 			path = XiaohaBattery;
 			sourceTree = "<group>";
@@ -212,6 +215,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				DD0000000000000000000007 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -318,16 +322,17 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = XiaohaBattery/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -341,16 +346,17 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = XiaohaBattery/Info.plist;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
 				SDKROOT = iphoneos;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -364,7 +370,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = XiaohaBatteryWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
@@ -374,7 +380,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -389,7 +395,7 @@
 				CODE_SIGNING_ALLOWED = NO;
 				CODE_SIGNING_REQUIRED = NO;
 				CODE_SIGN_IDENTITY = "";
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 2;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = XiaohaBatteryWidgets/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.1;
@@ -399,7 +405,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.1;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxrjxb.xiaoha-battery.widgets;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

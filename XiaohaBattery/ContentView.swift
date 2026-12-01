@@ -5,7 +5,8 @@
 //  UI mirroring the Xiaoha sections of NinebotDash's BatterySettingsView
 //  (iOSApp/BatterySettingsView.swift in v1.5.0 by zyfzsi, GPLv3): the
 //  "当前生效电量" live-status card and the "小哈锂电" settings section with
-//  its bind-battery scanner sheet.
+//  its bind-battery scanner sheet. Presentation restyled as a card-based
+//  dashboard: hero gauge ring, info chips, grouped controls, binding card.
 //
 
 import CoreBluetooth
@@ -17,10 +18,20 @@ struct ContentView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                liveStatusSection
-                xiaohaSection
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    heroSection
+                    chipsRow
+                    if scanner.isBackgroundRestricted {
+                        restrictedHint
+                    }
+                    controlsSection
+                    bindingSection
+                    footerCard
+                }
+                .padding(16)
             }
+            .background(Color(.systemGroupedBackground))
             .navigationTitle("小哈锂电电量")
             .navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $showBindSheet) {
@@ -33,75 +44,96 @@ struct ContentView: View {
         }
     }
 
-    // MARK: - 当前生效电量
+    // MARK: - Hero gauge （当前生效电量）
 
-    private var liveStatusSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 4) {
-                if let reading = scanner.lastReading {
-                    Text("小哈 \(reading.percent)%")
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(.cyan)
-                } else {
-                    Text("小哈 --%")
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                Text(statusLine)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+    private var heroSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("当前生效电量")
+            VStack(spacing: 14) {
+                gauge
+                identityLine
+                statusLine
             }
-
-            if let reading = scanner.lastReading {
-                HStack {
-                    Label("最近小哈电量", systemImage: "bolt.batteryblock")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(reading.percent)%")
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(.green)
-                }
-                HStack {
-                    Text("信号强度 RSSI")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text("\(reading.rssi) dBm")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-                HStack {
-                    Text("更新时间")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(reading.observedAt, format: .dateTime.hour().minute().second())
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-
-            if scanner.xiaohaEnabled {
-                HStack {
-                    Label(
-                        scanner.liveActivityActive ? "实时活动上岛中" : "实时活动未开启",
-                        systemImage: "platter.filled.top.iphone"
-                    )
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    Spacer()
-                    Text(scanner.liveActivityActive ? "锁屏 / 灵动岛显示中" : "—")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            Text("当前生效电量")
+            .frame(maxWidth: .infinity)
+            .cardStyle()
         }
     }
 
-    private var statusLine: String {
+    private var gaugeColor: Color {
+        guard let percent = scanner.lastReading?.percent else { return .gray }
+        if percent >= 50 { return .green }
+        if percent >= 20 { return .orange }
+        return .red
+    }
+
+    private var gauge: some View {
+        let percent = scanner.lastReading?.percent
+        let fraction = Double(percent ?? 0) / 100.0
+        return ZStack {
+            Circle()
+                .stroke(Color(.systemGray5), lineWidth: 14)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(gaugeColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .animation(.spring(response: 0.7, dampingFraction: 0.85), value: fraction)
+            VStack(spacing: 2) {
+                HStack(alignment: .firstTextBaseline, spacing: 2) {
+                    Text(percent.map { "\($0)" } ?? "--")
+                        .font(.system(size: 56, weight: .bold, design: .rounded))
+                        .monospacedDigit()
+                    Text("%")
+                        .font(.title3.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                Text("当前电量")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(width: 190, height: 190)
+        .padding(.top, 4)
+    }
+
+    private var identityLine: some View {
+        Group {
+            if let bound = scanner.boundPrefix {
+                HStack(spacing: 6) {
+                    Image(systemName: "link")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                    Text(bound)
+                        .font(.subheadline.weight(.semibold).monospaced())
+                }
+            } else {
+                Text("未绑定")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var statusLine: some View {
+        TimelineView(.periodic(from: Date(), by: 30)) { _ in
+            HStack(spacing: 7) {
+                if scanner.isWindowScanning {
+                    PulsingDot()
+                }
+                Text(heroStatus)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+            }
+        }
+    }
+
+    private static let relativeFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return formatter
+    }()
+
+    private var heroStatus: String {
         switch scanner.bluetoothState {
         case .poweredOff:
             return "系统蓝牙已关闭，请打开蓝牙后重试"
@@ -112,41 +144,156 @@ struct ContentView: View {
         default:
             break
         }
-        if scanner.isBackgroundRestricted {
-            return "后台扫描受限：尚未学到电池广播服务，锁屏期间保持最近电量"
+        if scanner.isWindowScanning {
+            return "正在扫描…"
         }
-        if let bound = scanner.boundPrefix {
-            return "已绑定 \(bound)，正按每 \(scanner.intervalSec) 秒扫描小哈电量"
+        if let reading = scanner.lastReading {
+            let relative = Self.relativeFormatter.localizedString(
+                for: reading.observedAt,
+                relativeTo: Date()
+            )
+            return "上次更新 \(relative)"
         }
         if scanner.xiaohaEnabled {
-            return "未绑定特定电池，正按每 \(scanner.intervalSec) 秒扫描小哈电量"
+            return "等待首次扫描"
         }
         return "未开启小哈锂电定时扫描"
     }
 
-    // MARK: - 小哈锂电设置
+    // MARK: - Info chips
 
-    private var xiaohaSection: some View {
-        Section {
-            Toggle("启用小哈锂电定时蓝牙扫描", isOn: $scanner.xiaohaEnabled)
+    private var chipsRow: some View {
+        HStack(spacing: 10) {
+            infoChip(
+                icon: "antenna.radiowaves.left.and.right",
+                title: "信号强度",
+                value: scanner.lastReading.map { "\($0.rssi) dBm" } ?? "--"
+            )
+            infoChip(
+                icon: "timer",
+                title: "扫描周期",
+                value: "\(scanner.intervalSec) 秒"
+            )
+            infoChip(
+                icon: "platter.filled.top.iphone",
+                title: "实时活动",
+                value: scanner.liveActivityActive ? "已开启" : "未开启"
+            )
+        }
+    }
 
-            if scanner.xiaohaEnabled {
-                Picker("扫描周期", selection: $scanner.intervalSec) {
-                    Text("15 秒").tag(15)
-                    Text("20 秒（推荐）").tag(20)
-                    Text("30 秒").tag(30)
-                    Text("60 秒（省电）").tag(60)
+    private func infoChip(icon: String, title: String, value: String) -> some View {
+        VStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.subheadline)
+                .foregroundStyle(.cyan)
+            Text(value)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+            Text(title)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(
+            Color(.secondarySystemGroupedBackground),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
+    }
+
+    // MARK: - Background restriction hint
+
+    private var restrictedHint: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "exclamationmark.triangle")
+            Text("后台扫描受限，已保留上次读数")
+        }
+        .font(.caption)
+        .foregroundStyle(.orange)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(
+            Color.orange.opacity(0.12),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+    }
+
+    // MARK: - Controls （小哈锂电设置）
+
+    private var controlsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("小哈锂电（独立于车机蓝牙）")
+            VStack(spacing: 14) {
+                Toggle(isOn: $scanner.xiaohaEnabled) {
+                    Label("启用小哈锂电定时蓝牙扫描", systemImage: "bolt.batteryblock")
                 }
 
+                if scanner.xiaohaEnabled {
+                    Divider()
+
+                    Picker("扫描周期", selection: $scanner.intervalSec) {
+                        Text("15 秒").tag(15)
+                        Text("20 秒（推荐）").tag(20)
+                        Text("30 秒").tag(30)
+                        Text("60 秒（省电）").tag(60)
+                    }
+                    .pickerStyle(.menu)
+
+                    Divider()
+
+                    Button {
+                        scanner.scanNow()
+                    } label: {
+                        HStack(spacing: 8) {
+                            if scanner.isWindowScanning {
+                                ProgressView()
+                            } else {
+                                Image(systemName: "dot.radiowaves.left.and.right")
+                            }
+                            Text(scanner.isWindowScanning ? "正在扫描小哈电量…" : "立即扫一次")
+                                .fontWeight(.semibold)
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.cyan)
+                    .foregroundStyle(.black)
+                    .disabled(scanner.isWindowScanning)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardStyle()
+        }
+    }
+
+    // MARK: - Binding card
+
+    private var bindingSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("电池绑定")
+            VStack(spacing: 12) {
                 if let bound = scanner.boundPrefix {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.title3)
+                            .foregroundStyle(.green)
+                        VStack(alignment: .leading, spacing: 3) {
                             Text("已绑定小哈电池")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                             Text(bound)
                                 .font(.subheadline.weight(.semibold).monospaced())
                                 .foregroundStyle(.cyan)
+                            if let deviceID = scanner.boundDeviceID {
+                                Text(deviceID)
+                                    .font(.caption2.monospaced())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            }
                         }
                         Spacer()
                         Button("解除绑定", role: .destructive) {
@@ -158,40 +305,82 @@ struct ContentView: View {
                     Text("未绑定特定电池（当前自动匹配信号最强的小哈电池）")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                HStack(spacing: 10) {
                     Button {
                         showBindSheet = true
                     } label: {
                         Label("扫描并绑定小哈", systemImage: "dot.radiowaves.left.and.right")
+                            .fontWeight(.semibold)
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 4)
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.cyan)
                     .foregroundStyle(.black)
-
-                    Spacer()
-
-                    Button("立即扫一次") {
-                        scanner.scanNow()
-                    }
-                    .buttonStyle(.bordered)
-                }
-
-                if scanner.isWindowScanning {
-                    HStack(spacing: 8) {
-                        ProgressView()
-                        Text("正在扫描小哈电量…")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
                 }
             }
-        } header: {
-            Text("小哈锂电（独立于车机蓝牙）")
-        } footer: {
-            Text("自动识别附近小哈锂电的实时电量信号，无论是否连接九号车机蓝牙均可读取。建议绑定自己的电池以防等红灯时受邻车干扰。")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardStyle()
         }
+    }
+
+    // MARK: - Footer
+
+    private var footerCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("工作原理", systemImage: "info.circle")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+            Text("小哈锂电会把电量直接写进蓝牙广播名（HBB…SOC0XX），本应用只监听广播、无需连接即可读数。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            Text("自动识别附近小哈锂电的实时电量信号，无论是否连接九号车机蓝牙均可读取。建议绑定自己的电池以防等红灯时受邻车干扰。")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardStyle()
+    }
+
+    // MARK: - Helpers
+
+    private func sectionLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.leading, 4)
+    }
+}
+
+// MARK: - Card styling
+
+private extension View {
+    func cardStyle() -> some View {
+        padding(16)
+            .background(
+                Color(.secondarySystemGroupedBackground),
+                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+            )
+    }
+}
+
+// MARK: - Pulsing scan indicator
+
+private struct PulsingDot: View {
+    @State private var pulsing = false
+
+    var body: some View {
+        Circle()
+            .fill(Color.cyan)
+            .frame(width: 8, height: 8)
+            .opacity(pulsing ? 0.25 : 1)
+            .scaleEffect(pulsing ? 0.7 : 1)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true)) {
+                    pulsing = true
+                }
+            }
     }
 }
 
@@ -206,47 +395,23 @@ private struct BindBatterySheet: View {
         NavigationStack {
             List {
                 if scanner.bluetoothState == .unauthorized {
-                    Text("未授予蓝牙权限，请在系统设置中允许本应用使用蓝牙")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
+                    hintRow("未授予蓝牙权限，请在系统设置中允许本应用使用蓝牙")
                 } else if scanner.bluetoothState == .poweredOff {
-                    Text("系统蓝牙已关闭，请先打开蓝牙")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .padding(.vertical, 12)
+                    hintRow("系统蓝牙已关闭，请先打开蓝牙")
                 } else if scanner.discoveredBatteries.isEmpty {
                     HStack(spacing: 10) {
                         ProgressView()
-                        Text("正在搜索附近小哈锂电…")
+                        Text("正在扫描附近的小哈电池…")
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 12)
                 } else {
-                    ForEach(scanner.discoveredBatteries, id: \.devicePrefix) { item in
+                    ForEach(sortedBatteries, id: \.devicePrefix) { item in
                         Button {
                             onBind(item)
                         } label: {
-                            HStack {
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(item.devicePrefix)
-                                        .font(.subheadline.weight(.bold).monospaced())
-                                        .foregroundStyle(.primary)
-                                    Text("当前电量 \(item.percent)%")
-                                        .font(.caption)
-                                        .foregroundStyle(.green)
-                                }
-                                Spacer()
-                                VStack(alignment: .trailing, spacing: 3) {
-                                    Text(item.rssi >= -65 ? "信号强" : (item.rssi >= -80 ? "信号中" : "信号弱"))
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                    Text("\(item.rssi) dBm")
-                                        .font(.caption2.monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
+                            batteryRow(item)
                         }
                     }
                 }
@@ -261,5 +426,48 @@ private struct BindBatterySheet: View {
             .onAppear { scanner.startBindScan() }
             .onDisappear { scanner.stopBindScan() }
         }
+    }
+
+    private var sortedBatteries: [XiaohaBatteryReading] {
+        scanner.discoveredBatteries.sorted { $0.rssi > $1.rssi }
+    }
+
+    private func hintRow(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .padding(.vertical, 12)
+    }
+
+    private func batteryRow(_ item: XiaohaBatteryReading) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "wifi", variableValue: signalFraction(item.rssi))
+                .font(.title3)
+                .foregroundStyle(.cyan)
+                .frame(width: 28)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.devicePrefix)
+                    .font(.subheadline.weight(.bold).monospaced())
+                    .foregroundStyle(.primary)
+                Text("当前电量 \(item.percent)%")
+                    .font(.caption)
+                    .foregroundStyle(.green)
+            }
+            Spacer()
+            VStack(alignment: .trailing, spacing: 3) {
+                Text(item.rssi >= -65 ? "信号强" : (item.rssi >= -80 ? "信号中" : "信号弱"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("\(item.rssi) dBm")
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    /// Maps RSSI (-90…-50 dBm typical) onto the wifi symbol's 0…1 fill.
+    private func signalFraction(_ rssi: Int) -> Double {
+        min(max((Double(rssi) + 90) / 40, 0.15), 1)
     }
 }
