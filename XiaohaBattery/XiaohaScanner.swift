@@ -89,6 +89,16 @@ final class XiaohaScanner: NSObject, ObservableObject {
     private var consecutiveMisses = 0
     private var windowProducedReading = false
 
+    // Foreground quick-stale: consecutive foreground windows that came
+    // up empty; two in a row flag the Live Activity stale immediately
+    // instead of waiting for its staleDate to lapse.
+    private var emptyForegroundWindows = 0
+    private var foregroundStaleMarked = false
+
+    /// Last time the continuous background scan was force-restarted to
+    /// bust CoreBluetooth's peripheral dedup cache (see didDiscover).
+    private var lastBackgroundRestartUptime: TimeInterval = 0
+
     private var bindCandidates: [String: XiaohaBatteryReading] = [:]
 
     private let liveActivityManager = XiaohaLiveActivityManager()
@@ -115,11 +125,15 @@ final class XiaohaScanner: NSObject, ObservableObject {
             }
         }
         liveActivityManager.staleIntervalProvider = { [weak self] in
-            guard let self else { return 300 }
+            guard let self else { return 180 }
             // Safe: the BLE queue only ever asyncs to main, never syncs
             // back, so a queue.sync from the main-side publish funnel
-            // (or from applySettings) cannot deadlock.
-            return self.queue.sync { self.effectiveIntervalLocked } * 3
+            // (or from applySettings) cannot deadlock. The stale window
+            // is the FINAL stale seconds: 1.5x the BASE interval (not
+            // the backoff-stretched effective interval), clamped to
+            // 90–300s, so going out of range shows stale promptly even
+            // after a long silence stretched the scan cycle.
+            return self.queue.sync { min(max(self.intervalLocked * 1.5, 90), 300) }
         }
         // didSet does not fire for values assigned in init — apply the
         // persisted settings (and any saved binding) once explicitly.
@@ -232,6 +246,11 @@ final class XiaohaScanner: NSObject, ObservableObject {
             let bgChanged = self.appInBackground != inBackground
             self.appInBackground = inBackground
             self.pausedForBackground = pause
+            // A foreground/background transition restarts the quick-stale
+            // accounting: emptiness observed in one mode must not carry
+            // into the other.
+            self.emptyForegroundWindows = 0
+            self.foregroundStaleMarked = false
             self.updateBackgroundRestrictionFlagLocked()
 
             if pause {
@@ -257,6 +276,11 @@ final class XiaohaScanner: NSObject, ObservableObject {
                 // resume the periodic window cycle.
                 let wasBackgroundScanning = self.backgroundScanActive
                 self.backgroundScanActive = false
+                // Clear the miss backoff too, so the first post-return
+                // windows run at the base interval rather than the
+                // stretched one and a re-appearing battery is picked up
+                // (and the island un-stales) without extra delay.
+                self.consecutiveMisses = 0
                 if self.enabledLocked && (prevPaused || wasBackgroundScanning || self.cycleTimer == nil) {
                     self.rebuildCycleTimerLocked(fireImmediately: true)
                 } else if bgChanged {
@@ -384,6 +408,18 @@ final class XiaohaScanner: NSObject, ObservableObject {
             } else {
                 consecutiveMisses += 1
             }
+            // Foreground quick-stale: with the app in front of the user,
+            // two empty windows in a row mean the battery is gone — flag
+            // the island stale now instead of letting it sit green until
+            // its staleDate lapses. (publishLocked resets the counter on
+            // any real reading.)
+            if !appInBackground && !(producedReading || publishedCurrent || acceptedCandidate) {
+                emptyForegroundWindows += 1
+                if emptyForegroundWindows >= 2 && !foregroundStaleMarked {
+                    foregroundStaleMarked = true
+                    liveActivityManager.markStale()
+                }
+            }
             windowProducedReading = false
             if cycleTimer != nil && enabledLocked && !pausedForBackground && !backgroundScanActive {
                 rebuildCycleTimerLocked(fireImmediately: false)
@@ -406,6 +442,10 @@ final class XiaohaScanner: NSObject, ObservableObject {
             windowProducedReading = true
         }
         consecutiveMisses = 0
+        // Any real reading also clears the foreground quick-stale
+        // accounting (the next push un-stales the island immediately).
+        emptyForegroundWindows = 0
+        foregroundStaleMarked = false
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.lastReading = reading
@@ -563,6 +603,26 @@ extension XiaohaScanner: CBCentralManagerDelegate {
             rssi: RSSI.intValue,
             advertisedServiceUUIDs: serviceUUIDStrings
         ) else { return }
+
+        // Background dedup-bust: the continuous background scan runs
+        // without duplicate delivery, so a peripheral already delivered
+        // in this scan session is not re-delivered when it re-appears
+        // after an absence — the tracked battery can stay "gone" to us
+        // even while it broadcasts nearby. If it has been silent past
+        // its stale window, use any Xiaoha wake as the trigger to
+        // restart the scan (rate-limited to once a minute), clearing
+        // the dedup cache so it gets delivered again.
+        if backgroundScanActive && enabledLocked {
+            let now = ProcessInfo.processInfo.systemUptime
+            let silence = lastPublishedUptime == 0
+                ? TimeInterval.greatestFiniteMagnitude
+                : now - lastPublishedUptime
+            let staleIn = min(max(intervalLocked * 1.5, 90), 300)
+            if silence > staleIn && now - lastBackgroundRestartUptime >= 60 {
+                lastBackgroundRestartUptime = now
+                syncScanLocked(forceRestart: true)
+            }
+        }
 
         // Learn the battery's advertised service UUIDs so background scans
         // can use them as a filter (unfiltered scans are suspended in

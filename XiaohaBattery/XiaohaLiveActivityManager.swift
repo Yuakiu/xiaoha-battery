@@ -7,10 +7,15 @@
 //    enabled (or immediately on enable when a reading already exists),
 //  - updates it on subsequent readings, throttled to percent changes or
 //    at most one update per 60 seconds,
-//  - stamps every push with a staleDate (3x the expected scan interval,
-//    clamped to 5–15 minutes) so a battery that goes silent visibly goes
-//    stale instead of looking live forever; markStale() forces that
-//    state immediately when Bluetooth powers off,
+//  - stamps every push with a staleDate (1.5x the base scan interval,
+//    clamped to 90–300 seconds, supplied by staleIntervalProvider) so a
+//    battery that goes silent visibly goes stale instead of looking live
+//    forever; markStale() forces that state immediately when Bluetooth
+//    powers off or the foreground scan misses repeatedly,
+//  - detects activities the user swiped away on the Lock Screen via
+//    activityState, ends those leftovers with immediate dismissal (so
+//    they don't linger in the notification list), and lets the next
+//    published reading start a fresh activity,
 //  - ends it when scanning is disabled.
 //
 //  Everything is best-effort: if the user has Live Activities turned off
@@ -40,6 +45,8 @@ final class XiaohaLiveActivityManager {
     /// When the currently displayed content goes stale; a fresh reading
     /// arriving at or past this point always pushes, throttle or not.
     private var nextStaleAt: Date = .distantPast
+    /// Whether the activityState dismissal observer has been launched.
+    private var observerStarted = false
 
     // MARK: - Public entry points (safe to call on any iOS 16.x)
 
@@ -74,6 +81,7 @@ final class XiaohaLiveActivityManager {
 
     @available(iOS 16.2, *)
     private func handleAvailable(_ reading: XiaohaBatteryReading) {
+        ensureActivityObserver()
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
         let state = XiaohaBatteryAttributes.ContentState(
@@ -82,13 +90,14 @@ final class XiaohaLiveActivityManager {
             rssi: reading.rssi,
             updatedAt: reading.observedAt
         )
-        // The activity goes stale after 3 missed reading cycles, but
-        // never sooner than 5 minutes or later than 15.
-        let staleIn = min(max(staleIntervalProvider?() ?? 300, 300), 900)
+        // The provider returns the final stale window (1.5x the base
+        // scan interval, pre-clamped to 90–300s); keep it within sane
+        // bounds here as a backstop.
+        let staleIn = min(max(staleIntervalProvider?() ?? 180, 60), 900)
         let staleDate = reading.observedAt.addingTimeInterval(staleIn)
         let content = ActivityContent(state: state, staleDate: staleDate)
 
-        if let activity = Activity<XiaohaBatteryAttributes>.activities.first {
+        if let activity = usableActivity() {
             setActive(true)
             let percentChanged = lastState?.percent != reading.percent
             let throttleElapsed = Date().timeIntervalSince(lastUpdateAt) >= 60
@@ -104,6 +113,9 @@ final class XiaohaLiveActivityManager {
                 await activity.update(content)
             }
         } else {
+            // No usable activity — clear out any dismissed/ended
+            // leftovers, then request a fresh one below.
+            endLeftoverActivities()
             do {
                 _ = try Activity.request(
                     attributes: XiaohaBatteryAttributes(label: "小哈锂电"),
@@ -123,7 +135,8 @@ final class XiaohaLiveActivityManager {
 
     @available(iOS 16.2, *)
     private func markStaleAvailable() {
-        guard let activity = Activity<XiaohaBatteryAttributes>.activities.first,
+        ensureActivityObserver()
+        guard let activity = usableActivity(),
               let state = lastState else { return }
         let content = ActivityContent(state: state, staleDate: Date())
         nextStaleAt = Date()
@@ -134,6 +147,7 @@ final class XiaohaLiveActivityManager {
 
     @available(iOS 16.2, *)
     private func endAvailable() {
+        ensureActivityObserver()
         let activities = Activity<XiaohaBatteryAttributes>.activities
         if !activities.isEmpty {
             Task {
@@ -146,6 +160,64 @@ final class XiaohaLiveActivityManager {
         lastState = nil
         lastUpdateAt = .distantPast
         nextStaleAt = .distantPast
+    }
+
+    // MARK: - Activity lookup, cleanup, and dismissal observation
+
+    /// The first activity that can still be shown and updated. An
+    /// activity the user swiped away on the Lock Screen is .dismissed
+    /// (and an already-finished one is .ended) yet can linger in the
+    /// activities array; updating such an activity is invisible, so it
+    /// must never be treated as the live one. A stale activity (iOS 17+)
+    /// still counts as usable: a fresh update revives it.
+    @available(iOS 16.2, *)
+    private func usableActivity() -> Activity<XiaohaBatteryAttributes>? {
+        Activity<XiaohaBatteryAttributes>.activities.first {
+            $0.activityState != .ended && $0.activityState != .dismissed
+        }
+    }
+
+    /// End every dismissed/ended leftover that is not the usable
+    /// activity, so dead activities don't pile up in the notification
+    /// list after the user swipes one away.
+    @available(iOS 16.2, *)
+    private func endLeftoverActivities() {
+        let usable = usableActivity()
+        let leftovers = Activity<XiaohaBatteryAttributes>.activities.filter {
+            $0 !== usable && ($0.activityState == .ended || $0.activityState == .dismissed)
+        }
+        guard !leftovers.isEmpty else { return }
+        Task {
+            for activity in leftovers {
+                await activity.end(nil, dismissalPolicy: .immediate)
+            }
+        }
+    }
+
+    /// Watch for the user dismissing the activity (Lock Screen swipe):
+    /// end it for real and reset the push bookkeeping, so the next
+    /// published reading requests a fresh activity instead of updating
+    /// a dead one, and the in-app indicator stops claiming one is live.
+    @available(iOS 16.2, *)
+    private func ensureActivityObserver() {
+        guard !observerStarted else { return }
+        observerStarted = true
+        Task {
+            for await activity in Activity<XiaohaBatteryAttributes>.activityUpdates {
+                Task {
+                    for await state in activity.activityStateUpdates {
+                        guard state == .dismissed || state == .ended else { continue }
+                        await activity.end(nil, dismissalPolicy: .immediate)
+                        if usableActivity() == nil {
+                            lastState = nil
+                            lastUpdateAt = .distantPast
+                            nextStaleAt = .distantPast
+                            setActive(false)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func setActive(_ active: Bool) {
