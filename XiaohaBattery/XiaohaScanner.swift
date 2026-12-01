@@ -42,7 +42,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
     }
     @Published var intervalSec: Int {
         didSet {
-            let clamped = min(max(intervalSec, 15), 60)
+            let clamped = min(max(intervalSec, 15), 180)
             if clamped != intervalSec { intervalSec = clamped }
             defaults.set(clamped, forKey: Keys.interval)
             applySettings()
@@ -69,6 +69,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
     private var pausedForBackground = false
     private var appInBackground = false
     private var bindScanActive = false
+    /// Continuous filtered scan held while backgrounded (replaces the
+    /// window cycle there — see setAppInBackground).
+    private var backgroundScanActive = false
 
     private var knownServiceUUIDs: [CBUUID] = []
     private var bestInWindow: XiaohaBatteryReading?
@@ -81,6 +84,11 @@ final class XiaohaScanner: NSObject, ObservableObject {
     private var cycleTimer: DispatchSourceTimer?
     private var windowStopWork: DispatchWorkItem?
 
+    // Power backoff (miss stretching): consecutive windows that produced
+    // no tracked-battery reading, and whether the current window did.
+    private var consecutiveMisses = 0
+    private var windowProducedReading = false
+
     private var bindCandidates: [String: XiaohaBatteryReading] = [:]
 
     private let liveActivityManager = XiaohaLiveActivityManager()
@@ -89,13 +97,17 @@ final class XiaohaScanner: NSObject, ObservableObject {
 
     override init() {
         let storedInterval = defaults.object(forKey: Keys.interval) as? Int ?? 20
-        intervalSec = min(max(storedInterval, 15), 60)
+        intervalSec = min(max(storedInterval, 15), 180)
         xiaohaEnabled = defaults.bool(forKey: Keys.enabled)
         boundPrefix = defaults.string(forKey: Keys.boundPrefix)
         boundDeviceID = defaults.string(forKey: Keys.boundDeviceID)
         super.init()
         central = CBCentralManager(delegate: self, queue: queue, options: [
-            CBCentralManagerOptionShowPowerAlertKey: true
+            CBCentralManagerOptionShowPowerAlertKey: true,
+            // Opt into state preservation/restoration: if iOS terminates
+            // the app while it is backgrounded, it relaunches us for BLE
+            // events and hands the scan back via willRestoreState.
+            CBCentralManagerOptionRestoreIdentifierKey: "com.wxrjxb.xiaoha-battery.central-restore"
         ])
         liveActivityManager.onActivityStateChange = { [weak self] active in
             DispatchQueue.main.async {
@@ -138,8 +150,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
             }
             self.updateBackgroundRestrictionFlagLocked()
             if enabled && !self.pausedForBackground {
-                self.rebuildCycleTimerLocked(fireImmediately: true)
+                self.resumeScanningLocked()
             } else {
+                self.backgroundScanActive = false
                 self.stopCycleTimerLocked()
             }
         }
@@ -205,8 +218,8 @@ final class XiaohaScanner: NSObject, ObservableObject {
             guard let self else { return }
             // Unfiltered scans are suspended by iOS in the background, so with
             // no learned service UUIDs the cycle pauses and the last reading
-            // stays on screen; with learned UUIDs the cycle keeps running
-            // with a service filter.
+            // stays on screen. With learned UUIDs the app instead holds one
+            // continuous filtered scan (see the background branch below).
             let pause = inBackground && self.knownServiceUUIDs.isEmpty
             let prevPaused = self.pausedForBackground
             let bgChanged = self.appInBackground != inBackground
@@ -215,31 +228,86 @@ final class XiaohaScanner: NSObject, ObservableObject {
             self.updateBackgroundRestrictionFlagLocked()
 
             if pause {
+                self.backgroundScanActive = false
                 self.stopCycleTimerLocked()
-            } else if self.enabledLocked && (prevPaused || self.cycleTimer == nil) {
-                self.rebuildCycleTimerLocked(fireImmediately: true)
-            } else if bgChanged {
-                if !inBackground && self.enabledLocked {
-                    self.beginWindowLocked()
+                return
+            }
+            if inBackground {
+                // The window cycle cannot work here: dispatch timers do not
+                // fire while the app is suspended, and a scan that was
+                // stopped at the end of the last window delivers no wakes.
+                // Hold a single continuous filtered scan instead — iOS
+                // keeps it registered and wakes the app for the battery's
+                // advertisements, and each wake publishes a fresh reading
+                // (which is also what updates the Live Activity).
+                if self.enabledLocked && !self.bindScanActive {
+                    self.startBackgroundScanLocked()
                 } else {
                     self.syncScanLocked()
                 }
-            } else if self.windowActive {
-                self.syncScanLocked()
+            } else {
+                // Foreground again: drop the continuous background scan and
+                // resume the periodic window cycle.
+                let wasBackgroundScanning = self.backgroundScanActive
+                self.backgroundScanActive = false
+                if self.enabledLocked && (prevPaused || wasBackgroundScanning || self.cycleTimer == nil) {
+                    self.rebuildCycleTimerLocked(fireImmediately: true)
+                } else if bgChanged {
+                    if self.enabledLocked {
+                        self.beginWindowLocked()
+                    } else {
+                        self.syncScanLocked()
+                    }
+                } else {
+                    self.syncScanLocked()
+                }
             }
         }
     }
 
     // MARK: - Cycle timer (mirrors rebuildXiaohaCycleTimerOnQueue)
 
+    /// Base interval stretched by the miss backoff: x2 per consecutive
+    /// empty window, at most x4, and never beyond 180s.
+    private var effectiveIntervalLocked: TimeInterval {
+        let multiplier: TimeInterval = [1, 2, 4][min(consecutiveMisses, 2)]
+        return min(intervalLocked * multiplier, 180)
+    }
+
+    /// Single entry point for (re)starting scanning after state changes:
+    /// backgrounded with learned UUIDs -> continuous filtered scan;
+    /// anything else -> the periodic window cycle.
+    private func resumeScanningLocked() {
+        guard enabledLocked, !pausedForBackground else { return }
+        if appInBackground && !bindScanActive && !knownServiceUUIDs.isEmpty {
+            startBackgroundScanLocked()
+        } else {
+            rebuildCycleTimerLocked(fireImmediately: true)
+        }
+    }
+
+    /// Hold the continuous background scan (learned-UUID filter, no
+    /// duplicate delivery) whose advertisements wake the app. Replaces
+    /// the window cycle while backgrounded.
+    private func startBackgroundScanLocked() {
+        stopCycleTimerLocked()
+        guard enabledLocked, !knownServiceUUIDs.isEmpty else {
+            backgroundScanActive = false
+            return
+        }
+        backgroundScanActive = true
+        syncScanLocked()
+    }
+
     private func rebuildCycleTimerLocked(fireImmediately: Bool) {
         cycleTimer?.cancel()
         cycleTimer = nil
         guard enabledLocked, !pausedForBackground else { return }
 
+        let effective = effectiveIntervalLocked
         let timer = DispatchSource.makeTimerSource(queue: queue)
-        let startDelay: DispatchTime = fireImmediately ? .now() : .now() + intervalLocked
-        timer.schedule(deadline: startDelay, repeating: intervalLocked, leeway: .seconds(1))
+        let startDelay: DispatchTime = fireImmediately ? .now() : .now() + effective
+        timer.schedule(deadline: startDelay, repeating: effective, leeway: .seconds(1))
         timer.setEventHandler { [weak self] in
             self?.beginWindowLocked()
         }
@@ -260,6 +328,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
         windowStopWork?.cancel()
         bestInWindow = nil
         windowPublishedCurrentPrefix = false
+        windowProducedReading = false
         windowActive = true
         DispatchQueue.main.async { [weak self] in self?.isWindowScanning = true }
         // In iOS background, CoreBluetooth ignores AllowDuplicates; forcing a
@@ -282,16 +351,35 @@ final class XiaohaScanner: NSObject, ObservableObject {
         let wasActive = windowActive
         let bestCandidate = bestInWindow
         let publishedCurrent = windowPublishedCurrentPrefix
+        let producedReading = windowProducedReading
         windowActive = false
         bestInWindow = nil
         windowPublishedCurrentPrefix = false
         DispatchQueue.main.async { [weak self] in self?.isWindowScanning = false }
 
         let hasExplicitBind = (boundPrefixLocked?.isEmpty == false) || (boundDeviceIDLocked?.isEmpty == false)
+        var acceptedCandidate = false
         if wasActive && !hasExplicitBind && !publishedCurrent, let candidate = bestCandidate {
             let now = ProcessInfo.processInfo.systemUptime
             if shouldAcceptUnboundCandidate(candidate, now: now) {
+                acceptedCandidate = true
                 publishLocked(candidate)
+            }
+        }
+        if wasActive {
+            // Power backoff bookkeeping: a window that produced a reading
+            // for the tracked battery clears the stretch; an empty window
+            // grows it. Reschedule the cycle with the new effective
+            // interval (skipped when the timer was deliberately stopped,
+            // e.g. by stopCycleTimerLocked, which nils it first).
+            if producedReading || publishedCurrent || acceptedCandidate {
+                consecutiveMisses = 0
+            } else {
+                consecutiveMisses += 1
+            }
+            windowProducedReading = false
+            if cycleTimer != nil && enabledLocked && !pausedForBackground && !backgroundScanActive {
+                rebuildCycleTimerLocked(fireImmediately: false)
             }
         }
         syncScanLocked()
@@ -303,6 +391,14 @@ final class XiaohaScanner: NSObject, ObservableObject {
         lastPublishedPrefix = reading.devicePrefix
         lastPublishedRssi = reading.rssi
         lastPublishedUptime = reading.observedUptime
+        // Single funnel for every published reading — foreground window
+        // results and background advertisement wakes alike — so the Live
+        // Activity update below is always reached. A successful reading
+        // also clears the power-backoff stretch.
+        if windowActive {
+            windowProducedReading = true
+        }
+        consecutiveMisses = 0
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             self.lastReading = reading
@@ -329,31 +425,41 @@ final class XiaohaScanner: NSObject, ObservableObject {
     // MARK: - Underlying scan management
 
     private var currentScanFiltered = false
+    private var currentScanAllowDuplicates = true
 
     private func syncScanLocked(forceRestart: Bool = false) {
         guard central.state == .poweredOn else { return }
-        let wantScan = windowActive || bindScanActive
+        let wantScan = windowActive || bindScanActive || backgroundScanActive
         if !wantScan {
             if central.isScanning {
                 central.stopScan()
             }
             currentScanFiltered = false
+            currentScanAllowDuplicates = true
             return
         }
+        // The continuous background scan is the wake source while the app
+        // is suspended, so it must use the learned service UUIDs as the
+        // filter and must not request duplicate delivery (iOS ignores
+        // AllowDuplicates in the background anyway). Window and bind
+        // scans keep the previous behaviour.
+        let continuousBackground = backgroundScanActive && !windowActive && !bindScanActive
         // In iOS background, CoreBluetooth suspends unfiltered
         // (`withServices: nil`) scans; scan with the learned service UUIDs
         // as the filter instead. In the foreground scan unfiltered so new
         // batteries (and their UUIDs) can be discovered.
-        let useFilter = appInBackground && !bindScanActive && !knownServiceUUIDs.isEmpty
-        if central.isScanning && !forceRestart && useFilter == currentScanFiltered {
-            return // already scanning with the right filter
+        let useFilter = continuousBackground || (appInBackground && !bindScanActive && !knownServiceUUIDs.isEmpty)
+        let allowDuplicates = !continuousBackground
+        if central.isScanning && !forceRestart && useFilter == currentScanFiltered && allowDuplicates == currentScanAllowDuplicates {
+            return // already scanning with the right parameters
         }
         if central.isScanning {
             central.stopScan()
         }
         currentScanFiltered = useFilter
+        currentScanAllowDuplicates = allowDuplicates
         central.scanForPeripherals(withServices: useFilter ? knownServiceUUIDs : nil, options: [
-            CBCentralManagerScanOptionAllowDuplicatesKey: true
+            CBCentralManagerScanOptionAllowDuplicatesKey: allowDuplicates
         ])
     }
 
@@ -375,6 +481,27 @@ final class XiaohaScanner: NSObject, ObservableObject {
 // MARK: - CBCentralManagerDelegate
 
 extension XiaohaScanner: CBCentralManagerDelegate {
+    func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        // iOS relaunched the app for a BLE event after terminating it in
+        // the background. Re-adopt the restored scan: the system resumes
+        // scanning with the restored services once the central powers on,
+        // so mirror it as our continuous background scan and fold the
+        // restored services into the learned filter set.
+        let scanServices = (dict[CBCentralManagerRestoredStateScanServicesKey] as? [CBUUID]) ?? []
+        var seen = Set(knownServiceUUIDs)
+        for uuid in scanServices where seen.insert(uuid).inserted {
+            knownServiceUUIDs.append(uuid)
+        }
+        if !scanServices.isEmpty {
+            appInBackground = true
+            backgroundScanActive = true
+            updateBackgroundRestrictionFlagLocked()
+        }
+        if windowActive || bindScanActive || backgroundScanActive {
+            syncScanLocked()
+        }
+    }
+
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = central.state
         DispatchQueue.main.async { [weak self] in
@@ -382,12 +509,13 @@ extension XiaohaScanner: CBCentralManagerDelegate {
         }
         if state == .poweredOn {
             if enabledLocked && !pausedForBackground {
-                rebuildCycleTimerLocked(fireImmediately: true)
+                resumeScanningLocked()
             }
-            if bindScanActive || windowActive {
+            if bindScanActive || windowActive || backgroundScanActive {
                 syncScanLocked()
             }
         } else {
+            backgroundScanActive = false
             stopCycleTimerLocked()
         }
     }
@@ -441,10 +569,10 @@ extension XiaohaScanner: CBCentralManagerDelegate {
             }
             if !hadKnownUUIDs && pausedForBackground {
                 // UUIDs learned while paused (e.g. during a bind scan):
-                // the background cycle can now run filtered.
+                // background scanning can now run with a service filter.
                 pausedForBackground = false
                 if enabledLocked {
-                    rebuildCycleTimerLocked(fireImmediately: true)
+                    resumeScanningLocked()
                 }
             }
         }

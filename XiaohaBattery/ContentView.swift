@@ -234,10 +234,12 @@ struct ContentView: View {
                     Divider()
 
                     Picker("扫描周期", selection: $scanner.intervalSec) {
-                        Text("15 秒").tag(15)
-                        Text("20 秒（推荐）").tag(20)
-                        Text("30 秒").tag(30)
-                        Text("60 秒（省电）").tag(60)
+                        Text("15秒").tag(15)
+                        Text("20秒（推荐）").tag(20)
+                        Text("30秒").tag(30)
+                        Text("1分钟").tag(60)
+                        Text("2分钟").tag(120)
+                        Text("3分钟").tag(180)
                     }
                     .pickerStyle(.menu)
 

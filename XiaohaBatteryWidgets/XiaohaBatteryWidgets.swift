@@ -50,7 +50,7 @@ struct XiaohaLiveActivityWidget: Widget {
                     HStack {
                         Label("RSSI \(context.state.rssi) dBm", systemImage: "antenna.radiowaves.left.and.right")
                         Spacer()
-                        Text("更新于 \(context.state.updatedAt, format: .dateTime.hour().minute().second())")
+                        Text("更新于 \(context.state.updatedAt, format: .dateTime.hour().minute())")
                     }
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -106,7 +106,7 @@ private struct XiaohaLockScreenView: View {
                 Text("RSSI \(context.state.rssi) dBm")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                Text(context.state.updatedAt, format: .dateTime.hour().minute().second())
+                Text(context.state.updatedAt, format: .dateTime.hour().minute())
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
             }

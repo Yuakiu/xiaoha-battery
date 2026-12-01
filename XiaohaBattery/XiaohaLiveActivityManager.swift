@@ -6,7 +6,7 @@
 //  - starts the activity on the first published reading after scanning is
 //    enabled (or immediately on enable when a reading already exists),
 //  - updates it on subsequent readings, throttled to percent changes or
-//    at most one update per 30 seconds,
+//    at most one update per 60 seconds,
 //  - ends it when scanning is disabled.
 //
 //  Everything is best-effort: if the user has Live Activities turned off
@@ -67,7 +67,7 @@ final class XiaohaLiveActivityManager {
         if let activity = Activity<XiaohaBatteryAttributes>.activities.first {
             setActive(true)
             let percentChanged = lastPercent != reading.percent
-            let stale = Date().timeIntervalSince(lastUpdateAt) > 30
+            let stale = Date().timeIntervalSince(lastUpdateAt) >= 60
             guard percentChanged || stale else { return }
             lastPercent = reading.percent
             lastUpdateAt = Date()
