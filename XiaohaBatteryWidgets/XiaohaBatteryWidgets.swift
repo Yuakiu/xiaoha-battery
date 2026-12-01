@@ -44,11 +44,11 @@ struct XiaohaLiveActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.trailing) {
                     Text("\(context.state.percent)%")
                         .font(.title.weight(.bold).monospacedDigit())
-                        .foregroundStyle(percentColor(isStale: context.isStale))
+                        .foregroundStyle(percentColor(isStale: activityIsStale(context)))
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack {
-                        if context.isStale {
+                        if activityIsStale(context) {
                             Text("已断开 · 更新于 \(context.state.updatedAt, format: .dateTime.hour().minute())")
                         } else {
                             Label("RSSI \(context.state.rssi) dBm", systemImage: "antenna.radiowaves.left.and.right")
@@ -66,10 +66,10 @@ struct XiaohaLiveActivityWidget: Widget {
             } compactTrailing: {
                 Text("\(context.state.percent)%")
                     .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(percentColor(isStale: context.isStale))
+                    .foregroundStyle(percentColor(isStale: activityIsStale(context)))
             } minimal: {
                 Image(systemName: batterySymbolName(for: context.state.percent))
-                    .foregroundStyle(percentColor(isStale: context.isStale))
+                    .foregroundStyle(percentColor(isStale: activityIsStale(context)))
             }
             .keylineTint(.cyan)
         }
@@ -106,11 +106,11 @@ private struct XiaohaLockScreenView: View {
             VStack(alignment: .trailing, spacing: 3) {
                 Text("\(context.state.percent)%")
                     .font(.subheadline.monospacedDigit().weight(.semibold))
-                    .foregroundStyle(percentColor(isStale: context.isStale))
+                    .foregroundStyle(percentColor(isStale: activityIsStale(context)))
                 Text("RSSI \(context.state.rssi) dBm")
                     .font(.caption2.monospacedDigit())
                     .foregroundStyle(.secondary)
-                if context.isStale {
+                if activityIsStale(context) {
                     Text("已断开 \(context.state.updatedAt, format: .dateTime.hour().minute())")
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
@@ -131,6 +131,16 @@ private struct XiaohaLockScreenView: View {
 /// the activity is live and gray once ActivityKit reports it stale.
 private func percentColor(isStale: Bool) -> Color {
     isStale ? .secondary : .green
+}
+
+/// `ActivityViewContext.isStale` requires iOS 16.2 in app extensions,
+/// while this widget supports 16.1 — gate it and treat 16.1 as never stale.
+@available(iOS 16.1, *)
+private func activityIsStale(_ context: ActivityViewContext<XiaohaBatteryAttributes>) -> Bool {
+    if #available(iOS 16.2, *) {
+        return context.isStale
+    }
+    return false
 }
 
 /// SF Symbol battery glyph roughly matching the charge level.
