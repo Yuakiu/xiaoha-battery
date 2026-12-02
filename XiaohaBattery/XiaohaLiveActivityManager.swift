@@ -109,6 +109,7 @@ final class XiaohaLiveActivityManager {
             lastState = state
             lastUpdateAt = Date()
             nextStaleAt = staleDate
+            XiaohaLog.event("推送 percent=\(reading.percent) stale=\(Int(staleIn))s")
             Task {
                 await activity.update(content)
             }
@@ -125,9 +126,12 @@ final class XiaohaLiveActivityManager {
                 lastState = state
                 lastUpdateAt = Date()
                 nextStaleAt = staleDate
+                XiaohaLog.event("推送 percent=\(reading.percent) stale=\(Int(staleIn))s")
+                XiaohaLog.event("灵动岛已启动")
                 setActive(true)
             } catch {
                 // Live Activities disabled or limit reached — fail silently.
+                XiaohaLog.event("灵动岛启动失败：\(error.localizedDescription)")
                 setActive(false)
             }
         }
@@ -140,6 +144,7 @@ final class XiaohaLiveActivityManager {
               let state = lastState else { return }
         let content = ActivityContent(state: state, staleDate: Date())
         nextStaleAt = Date()
+        XiaohaLog.event("已标记过期（变灰）")
         Task {
             await activity.update(content)
         }
@@ -150,6 +155,7 @@ final class XiaohaLiveActivityManager {
         ensureActivityObserver()
         let activities = Activity<XiaohaBatteryAttributes>.activities
         if !activities.isEmpty {
+            XiaohaLog.event("灵动岛结束")
             Task {
                 for activity in activities {
                     await activity.end(nil, dismissalPolicy: .immediate)
@@ -207,6 +213,7 @@ final class XiaohaLiveActivityManager {
                 Task {
                     for await state in activity.activityStateUpdates {
                         guard state == .dismissed || state == .ended else { continue }
+                        XiaohaLog.event("检测到灵动岛被划掉/结束，已清理")
                         await activity.end(nil, dismissalPolicy: .immediate)
                         if usableActivity() == nil {
                             lastState = nil

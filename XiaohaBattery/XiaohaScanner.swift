@@ -79,6 +79,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
 
     private var lastPublishedPrefix: String?
     private var lastPublishedRssi: Int = Int.min
+    private var lastPublishedPercent: Int = 0
     private var lastPublishedUptime: TimeInterval = 0
 
     private var cycleTimer: DispatchSourceTimer?
@@ -162,10 +163,14 @@ final class XiaohaScanner: NSObject, ObservableObject {
             self.boundPrefixLocked = newPrefix
             self.boundDeviceIDLocked = newDeviceID
             self.intervalLocked = interval
+            if self.enabledLocked != enabled {
+                XiaohaLog.event(enabled ? "扫描已启用" : "扫描已停用")
+            }
             self.enabledLocked = enabled
             if !enabled || bindingChanged {
                 self.lastPublishedPrefix = nil
                 self.lastPublishedRssi = Int.min
+                self.lastPublishedPercent = 0
                 self.lastPublishedUptime = 0
                 self.windowPublishedCurrentPrefix = false
             }
@@ -246,6 +251,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
             let bgChanged = self.appInBackground != inBackground
             self.appInBackground = inBackground
             self.pausedForBackground = pause
+            if bgChanged {
+                XiaohaLog.event(inBackground ? "App 进入后台" : "App 回到前台")
+            }
             // A foreground/background transition restarts the quick-stale
             // accounting: emptiness observed in one mode must not carry
             // into the other.
@@ -254,6 +262,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
             self.updateBackgroundRestrictionFlagLocked()
 
             if pause {
+                if self.backgroundScanActive {
+                    XiaohaLog.event("后台扫描已停止（后台受限暂停）")
+                }
                 self.backgroundScanActive = false
                 self.stopCycleTimerLocked()
                 return
@@ -276,6 +287,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
                 // resume the periodic window cycle.
                 let wasBackgroundScanning = self.backgroundScanActive
                 self.backgroundScanActive = false
+                if wasBackgroundScanning {
+                    XiaohaLog.event("后台扫描已停止（回前台）")
+                }
                 // Clear the miss backoff too, so the first post-return
                 // windows run at the base interval rather than the
                 // stretched one and a re-appearing battery is picked up
@@ -321,6 +335,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
     /// duplicate delivery) whose advertisements wake the app. Replaces
     /// the window cycle while backgrounded.
     private func startBackgroundScanLocked() {
+        let wasActive = backgroundScanActive
         stopCycleTimerLocked()
         guard enabledLocked, !knownServiceUUIDs.isEmpty else {
             backgroundScanActive = false
@@ -328,6 +343,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
         }
         backgroundScanActive = true
         syncScanLocked()
+        if !wasActive {
+            XiaohaLog.event("后台持续扫描已启动")
+        }
     }
 
     private func rebuildCycleTimerLocked(fireImmediately: Bool) {
@@ -361,6 +379,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
         windowPublishedCurrentPrefix = false
         windowProducedReading = false
         windowActive = true
+        if !appInBackground {
+            XiaohaLog.event("前台扫描窗口开始")
+        }
         DispatchQueue.main.async { [weak self] in self?.isWindowScanning = true }
         // In iOS background, CoreBluetooth ignores AllowDuplicates; forcing a
         // fresh scan restart when scanning with explicit Service UUIDs clears
@@ -417,7 +438,15 @@ final class XiaohaScanner: NSObject, ObservableObject {
                 emptyForegroundWindows += 1
                 if emptyForegroundWindows >= 2 && !foregroundStaleMarked {
                     foregroundStaleMarked = true
+                    XiaohaLog.event("前台连续空扫 → 标记过期")
                     liveActivityManager.markStale()
+                }
+            }
+            if !appInBackground {
+                if producedReading || publishedCurrent || acceptedCandidate {
+                    XiaohaLog.event("窗口结束：扫到 \(lastPublishedPrefix ?? "--") SOC \(lastPublishedPercent)% RSSI \(lastPublishedRssi)")
+                } else {
+                    XiaohaLog.event("窗口结束：未扫到（连续未扫到 \(consecutiveMisses) 次）")
                 }
             }
             windowProducedReading = false
@@ -433,7 +462,19 @@ final class XiaohaScanner: NSObject, ObservableObject {
     private func publishLocked(_ reading: XiaohaBatteryReading) {
         lastPublishedPrefix = reading.devicePrefix
         lastPublishedRssi = reading.rssi
+        lastPublishedPercent = reading.percent
         lastPublishedUptime = reading.observedUptime
+        let publishSource: String
+        if bindScanActive {
+            publishSource = "绑定扫描"
+        } else if appInBackground {
+            publishSource = "后台"
+        } else if windowActive {
+            publishSource = "前台窗口"
+        } else {
+            publishSource = "直接"
+        }
+        XiaohaLog.event("发布读数 \(reading.devicePrefix) SOC \(reading.percent)% RSSI \(reading.rssi)（来源：\(publishSource)）")
         // Single funnel for every published reading — foreground window
         // results and background advertisement wakes alike — so the Live
         // Activity update below is always reached. A successful reading
@@ -551,6 +592,7 @@ extension XiaohaScanner: CBCentralManagerDelegate {
 
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
         let state = central.state
+        XiaohaLog.event("蓝牙状态：\(Self.bluetoothStateText(state))")
         DispatchQueue.main.async { [weak self] in
             self?.bluetoothState = state
         }
@@ -565,6 +607,7 @@ extension XiaohaScanner: CBCentralManagerDelegate {
             // Bluetooth is gone, so no fresh reading can arrive: flag
             // the Live Activity stale right away instead of letting it
             // present the last percent as live.
+            XiaohaLog.event("蓝牙关闭 → 标记过期")
             liveActivityManager.markStale()
             backgroundScanActive = false
             stopCycleTimerLocked()
@@ -620,6 +663,7 @@ extension XiaohaScanner: CBCentralManagerDelegate {
             let staleIn = min(max(intervalLocked * 1.5, 90), 300)
             if silence > staleIn && now - lastBackgroundRestartUptime >= 60 {
                 lastBackgroundRestartUptime = now
+                XiaohaLog.event("后台扫描重启（清压制缓存）")
                 syncScanLocked(forceRestart: true)
             }
         }
@@ -685,6 +729,71 @@ extension XiaohaScanner: CBCentralManagerDelegate {
                     publishLocked(xh)
                 }
             }
+        }
+    }
+}
+
+extension XiaohaScanner {
+    /// Short Chinese label for a Bluetooth manager state (diagnostic log).
+    static func bluetoothStateText(_ state: CBManagerState) -> String {
+        switch state {
+        case .poweredOn: return "已开启"
+        case .poweredOff: return "已关闭"
+        case .unauthorized: return "未授权"
+        case .unsupported: return "不支持"
+        case .resetting: return "重置中"
+        case .unknown: return "未知"
+        @unknown default: return "其他(\(state.rawValue))"
+        }
+    }
+}
+
+// MARK: - Diagnostic log
+
+/// In-app diagnostic log for the scan / Live Activity pipeline: a capped
+/// ring of timestamped one-line events ("HH:mm:ss text"), kept in memory
+/// and persisted to UserDefaults so it survives relaunches and can be
+/// reviewed after the fact. Events are written from the BLE queue and
+/// the main thread alike, so all access is funnelled through a private
+/// serial queue.
+final class XiaohaLog {
+    private static let storageKey = "xiaoha.diaglog.v1"
+    private static let maxEntries = 400
+
+    private static let queue = DispatchQueue(label: "com.wxrjxb.xiaoha-battery.diaglog")
+    private static var entries: [String] =
+        UserDefaults.standard.stringArray(forKey: storageKey) ?? []
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        return formatter
+    }()
+
+    private init() {}
+
+    /// Append one event, stamped with the current local time.
+    static func event(_ text: String) {
+        queue.async {
+            let line = "\(timeFormatter.string(from: Date())) \(text)"
+            entries.append(line)
+            if entries.count > maxEntries {
+                entries.removeFirst(entries.count - maxEntries)
+            }
+            UserDefaults.standard.set(entries, forKey: storageKey)
+        }
+    }
+
+    /// All retained entries, oldest first.
+    static func all() -> [String] {
+        queue.sync { entries }
+    }
+
+    /// Drop every retained entry (memory and persistence).
+    static func clear() {
+        queue.async {
+            entries = []
+            UserDefaults.standard.removeObject(forKey: storageKey)
         }
     }
 }

@@ -11,10 +11,12 @@
 
 import CoreBluetooth
 import SwiftUI
+import UIKit
 
 struct ContentView: View {
     @EnvironmentObject private var scanner: XiaohaScanner
     @State private var showBindSheet = false
+    @State private var showLogSheet = false
 
     var body: some View {
         NavigationStack {
@@ -27,6 +29,7 @@ struct ContentView: View {
                     }
                     controlsSection
                     bindingSection
+                    diagnosticsSection
                     footerCard
                 }
                 .padding(16)
@@ -40,6 +43,9 @@ struct ContentView: View {
                     showBindSheet = false
                 }
                 .environmentObject(scanner)
+            }
+            .sheet(isPresented: $showLogSheet) {
+                DiagnosticLogSheet()
             }
         }
     }
@@ -337,6 +343,31 @@ struct ContentView: View {
         }
     }
 
+    // MARK: - Diagnostics （诊断日志）
+
+    private var diagnosticsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            sectionLabel("诊断")
+            Button {
+                showLogSheet = true
+            } label: {
+                HStack(spacing: 10) {
+                    Label("诊断日志", systemImage: "stethoscope")
+                    Spacer()
+                    Text("查看日志")
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardStyle()
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     // MARK: - Footer
 
     private var footerCard: some View {
@@ -481,5 +512,64 @@ private struct BindBatterySheet: View {
     /// Maps RSSI (-90…-50 dBm typical) onto the wifi symbol's 0…1 fill.
     private func signalFraction(_ rssi: Int) -> Double {
         min(max((Double(rssi) + 90) / 40, 0.15), 1)
+    }
+}
+
+// MARK: - 诊断日志 sheet
+
+private struct DiagnosticLogSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var lines: [String] = []
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 0) {
+                HStack(spacing: 10) {
+                    Button("复制全部") {
+                        UIPasteboard.general.string = lines.joined(separator: "\n")
+                    }
+                    Button("刷新") {
+                        lines = XiaohaLog.all()
+                    }
+                    Button("清空", role: .destructive) {
+                        XiaohaLog.clear()
+                        lines = []
+                    }
+                }
+                .buttonStyle(.bordered)
+                .font(.caption.weight(.semibold))
+                .padding(12)
+
+                Divider()
+
+                if lines.isEmpty {
+                    Spacer()
+                    Text("暂无日志")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 3) {
+                            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(.system(.caption2, design: .monospaced))
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                        .textSelection(.enabled)
+                        .padding(12)
+                    }
+                }
+            }
+            .navigationTitle("诊断日志")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("关闭") { dismiss() }
+                }
+            }
+            .onAppear { lines = XiaohaLog.all() }
+        }
     }
 }
