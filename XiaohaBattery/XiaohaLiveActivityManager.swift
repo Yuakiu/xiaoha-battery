@@ -7,11 +7,13 @@
 //    enabled (or immediately on enable when a reading already exists),
 //  - updates it on subsequent readings, throttled to percent changes or
 //    at most one update per 60 seconds,
-//  - stamps every push with a staleDate (1.5x the base scan interval,
-//    clamped to 90–300 seconds, supplied by staleIntervalProvider) so a
-//    battery that goes silent visibly goes stale instead of looking live
-//    forever; markStale() forces that state immediately when Bluetooth
-//    powers off or the foreground scan misses repeatedly,
+//  - stamps every push with a staleDate supplied by staleIntervalProvider
+//    (foreground: 1.5x the base scan interval, 90–300 seconds; background:
+//    3x, 300–600 seconds, so a parked battery with unchanged charge does
+//    not false-stale) so a battery that goes silent visibly goes stale
+//    instead of looking live forever; markStale() forces that state
+//    immediately when Bluetooth powers off or the foreground scan misses
+//    repeatedly,
 //  - detects activities the user swiped away on the Lock Screen via
 //    activityState, ends those leftovers with immediate dismissal (so
 //    they don't linger in the notification list), and lets the next
@@ -29,6 +31,7 @@
 
 import ActivityKit
 import Foundation
+import UIKit
 
 final class XiaohaLiveActivityManager {
     /// Fired whenever the activity starts or ends, so the UI can show
@@ -47,6 +50,10 @@ final class XiaohaLiveActivityManager {
     private var nextStaleAt: Date = .distantPast
     /// Whether the activityState dismissal observer has been launched.
     private var observerStarted = false
+    /// Whether a background Activity.request skip has already been
+    /// logged; reset on the next successful request or push so each
+    /// run of consecutive skips logs only its first occurrence.
+    private var loggedBackgroundSkip = false
 
     // MARK: - Public entry points (safe to call on any iOS 16.x)
 
@@ -109,6 +116,7 @@ final class XiaohaLiveActivityManager {
             lastState = state
             lastUpdateAt = Date()
             nextStaleAt = staleDate
+            loggedBackgroundSkip = false
             XiaohaLog.event("推送 percent=\(reading.percent) stale=\(Int(staleIn))s")
             Task {
                 await activity.update(content)
@@ -117,6 +125,18 @@ final class XiaohaLiveActivityManager {
             // No usable activity — clear out any dismissed/ended
             // leftovers, then request a fresh one below.
             endLeftoverActivities()
+            // iOS refuses Activity.request while the app is not in the
+            // foreground ("Target is not foreground"), so don't even
+            // try from the background: the next reading that arrives
+            // with the app active requests the activity instead. Log
+            // only the first of a run of consecutive skips.
+            if UIApplication.shared.applicationState != .active {
+                if !loggedBackgroundSkip {
+                    loggedBackgroundSkip = true
+                    XiaohaLog.event("后台跳过启动灵动岛（系统限制）")
+                }
+                return
+            }
             do {
                 _ = try Activity.request(
                     attributes: XiaohaBatteryAttributes(label: "小哈锂电"),
@@ -126,6 +146,7 @@ final class XiaohaLiveActivityManager {
                 lastState = state
                 lastUpdateAt = Date()
                 nextStaleAt = staleDate
+                loggedBackgroundSkip = false
                 XiaohaLog.event("推送 percent=\(reading.percent) stale=\(Int(staleIn))s")
                 XiaohaLog.event("灵动岛已启动")
                 setActive(true)

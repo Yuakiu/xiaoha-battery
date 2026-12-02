@@ -130,11 +130,22 @@ final class XiaohaScanner: NSObject, ObservableObject {
             // Safe: the BLE queue only ever asyncs to main, never syncs
             // back, so a queue.sync from the main-side publish funnel
             // (or from applySettings) cannot deadlock. The stale window
-            // is the FINAL stale seconds: 1.5x the BASE interval (not
-            // the backoff-stretched effective interval), clamped to
-            // 90–300s, so going out of range shows stale promptly even
-            // after a long silence stretched the scan cycle.
-            return self.queue.sync { min(max(self.intervalLocked * 1.5, 90), 300) }
+            // is the FINAL stale seconds, computed from the BASE
+            // interval (not the backoff-stretched effective interval)
+            // and split by app state:
+            // - Foreground: 1.5x the base interval, clamped to 90–300s,
+            //   so going out of range shows stale promptly.
+            // - Background: 3x the base interval, clamped to 300–600s.
+            //   A parked battery's SOC can sit unchanged for minutes
+            //   while iOS suppresses its duplicate advertisements, so
+            //   the short foreground window would false-gray a battery
+            //   that never left range.
+            return self.queue.sync {
+                if self.appInBackground {
+                    return min(max(self.intervalLocked * 3, 300), 600)
+                }
+                return min(max(self.intervalLocked * 1.5, 90), 300)
+            }
         }
         // didSet does not fire for values assigned in init — apply the
         // persisted settings (and any saved binding) once explicitly.
@@ -651,17 +662,19 @@ extension XiaohaScanner: CBCentralManagerDelegate {
         // without duplicate delivery, so a peripheral already delivered
         // in this scan session is not re-delivered when it re-appears
         // after an absence — the tracked battery can stay "gone" to us
-        // even while it broadcasts nearby. If it has been silent past
-        // its stale window, use any Xiaoha wake as the trigger to
-        // restart the scan (rate-limited to once a minute), clearing
-        // the dedup cache so it gets delivered again.
+        // even while it broadcasts nearby. If it has been silent for
+        // over a minute, use any Xiaoha wake as the trigger to restart
+        // the scan (rate-limited to once a minute), clearing the dedup
+        // cache so it gets delivered again. The restart must happen
+        // BEFORE the stale deadline lapses, not after it — restarting
+        // only once the window has passed would leave the island gray
+        // in the meantime.
         if backgroundScanActive && enabledLocked {
             let now = ProcessInfo.processInfo.systemUptime
             let silence = lastPublishedUptime == 0
                 ? TimeInterval.greatestFiniteMagnitude
                 : now - lastPublishedUptime
-            let staleIn = min(max(intervalLocked * 1.5, 90), 300)
-            if silence > staleIn && now - lastBackgroundRestartUptime >= 60 {
+            if silence > 60 && now - lastBackgroundRestartUptime >= 60 {
                 lastBackgroundRestartUptime = now
                 XiaohaLog.event("后台扫描重启（清压制缓存）")
                 syncScanLocked(forceRestart: true)
