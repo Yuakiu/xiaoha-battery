@@ -37,14 +37,14 @@ jobs:
         run: |
           mkdir -p Payload dist
           cp -R build/Build/Products/Release-iphoneos/XiaohaBattery.app Payload/
-          zip -qry "dist/XiaohaBattery-1.4-unsigned.ipa" Payload
-          shasum -a 256 "dist/XiaohaBattery-1.4-unsigned.ipa" > "dist/XiaohaBattery-1.4-unsigned.ipa.sha256"
+          zip -qry "dist/XiaohaBattery-1.5-unsigned.ipa" Payload
+          shasum -a 256 "dist/XiaohaBattery-1.5-unsigned.ipa" > "dist/XiaohaBattery-1.5-unsigned.ipa.sha256"
           ls -lh dist/
-          cat "dist/XiaohaBattery-1.4-unsigned.ipa.sha256"
+          cat "dist/XiaohaBattery-1.5-unsigned.ipa.sha256"
       - name: Upload iOS IPA Artifact
         uses: actions/upload-artifact@v4
         with:
           name: XiaohaBattery-unsigned-ipa
           path: |
-            dist/XiaohaBattery-1.4-unsigned.ipa
-            dist/XiaohaBattery-1.4-unsigned.ipa.sha256
+            dist/XiaohaBattery-1.5-unsigned.ipa
+            dist/XiaohaBattery-1.5-unsigned.ipa.sha256
