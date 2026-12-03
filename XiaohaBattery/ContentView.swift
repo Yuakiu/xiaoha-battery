@@ -21,7 +21,7 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 18) {
                     heroSection
                     chipsRow
                     if scanner.isBackgroundRestricted {
@@ -32,11 +32,14 @@ struct ContentView: View {
                     diagnosticsSection
                     footerCard
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.top, 12)
+                .padding(.bottom, 28)
             }
-            .background(Color(.systemGroupedBackground))
+            .background(XiaohaPalette.canvas.ignoresSafeArea())
             .navigationTitle("小哈锂电电量")
             .navigationBarTitleDisplayMode(.inline)
+            .preferredColorScheme(.light)
             .sheet(isPresented: $showBindSheet) {
                 BindBatterySheet { reading in
                     scanner.bind(reading)
@@ -67,9 +70,9 @@ struct ContentView: View {
 
     private var gaugeColor: Color {
         guard let percent = scanner.lastReading?.percent else { return .gray }
-        if percent >= 50 { return .green }
-        if percent >= 20 { return .orange }
-        return .red
+        if percent >= 50 { return XiaohaPalette.mint }
+        if percent >= 20 { return XiaohaPalette.amber }
+        return XiaohaPalette.danger
     }
 
     private var gauge: some View {
@@ -77,10 +80,17 @@ struct ContentView: View {
         let fraction = Double(percent ?? 0) / 100.0
         return ZStack {
             Circle()
-                .stroke(Color(.systemGray5), lineWidth: 14)
+                .stroke(XiaohaPalette.track, lineWidth: 14)
             Circle()
                 .trim(from: 0, to: fraction)
-                .stroke(gaugeColor, style: StrokeStyle(lineWidth: 14, lineCap: .round))
+                .stroke(
+                    LinearGradient(
+                        colors: [gaugeColor, XiaohaPalette.blue],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    style: StrokeStyle(lineWidth: 14, lineCap: .round)
+                )
                 .rotationEffect(.degrees(-90))
                 .animation(.spring(response: 0.7, dampingFraction: 0.85), value: fraction)
             VStack(spacing: 2) {
@@ -97,7 +107,7 @@ struct ContentView: View {
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(width: 190, height: 190)
+        .frame(width: 224, height: 224)
         .padding(.top, 4)
     }
 
@@ -192,7 +202,7 @@ struct ContentView: View {
         VStack(spacing: 5) {
             Image(systemName: icon)
                 .font(.subheadline)
-                .foregroundStyle(.cyan)
+                .foregroundStyle(XiaohaPalette.cyan)
             Text(value)
                 .font(.subheadline.weight(.semibold).monospacedDigit())
                 .lineLimit(1)
@@ -202,9 +212,9 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
         .background(
-            Color(.secondarySystemGroupedBackground),
+            XiaohaPalette.card,
             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
         )
     }
@@ -253,7 +263,7 @@ struct ContentView: View {
                         .padding(.horizontal, 6)
                         .frame(height: 44)
                         .background(
-                            Color.blue.opacity(0.10),
+                            XiaohaPalette.blue.opacity(0.10),
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                         )
 
@@ -272,7 +282,7 @@ struct ContentView: View {
                             .frame(maxWidth: .infinity)
                             .frame(height: 44)
                             .background(
-                                Color.gray.opacity(0.12),
+                                XiaohaPalette.softControl,
                                 in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                             )
                         }
@@ -319,7 +329,7 @@ struct ContentView: View {
                                 .foregroundStyle(.secondary)
                             Text(bound)
                                 .font(.subheadline.weight(.semibold).monospaced())
-                                .foregroundStyle(.cyan)
+                                .foregroundStyle(XiaohaPalette.cyan)
                             if let deviceID = scanner.boundDeviceID {
                                 Text(deviceID)
                                     .font(.caption2.monospaced())
@@ -349,7 +359,7 @@ struct ContentView: View {
                             .padding(.vertical, 4)
                     }
                     .buttonStyle(.borderedProminent)
-                    .tint(.cyan)
+                    .tint(XiaohaPalette.cyan)
                     .foregroundStyle(.black)
                 }
             }
@@ -411,14 +421,33 @@ struct ContentView: View {
     }
 }
 
+// MARK: - Light visual theme
+
+private enum XiaohaPalette {
+    static let canvas = Color(red: 0.953, green: 0.957, blue: 0.973) // #F3F4F8
+    static let card = Color.white
+    static let cyan = Color(red: 0.02, green: 0.72, blue: 0.88) // #05B8E0
+    static let blue = Color(red: 0.18, green: 0.57, blue: 0.96) // #2E91F5
+    static let mint = Color(red: 0.16, green: 0.75, blue: 0.48) // #29BF7A
+    static let amber = Color(red: 0.96, green: 0.62, blue: 0.20)
+    static let danger = Color(red: 0.91, green: 0.30, blue: 0.32)
+    static let track = Color(red: 0.89, green: 0.90, blue: 0.93)
+    static let softControl = Color(red: 0.94, green: 0.96, blue: 0.98)
+}
+
 // MARK: - Card styling
 
 private extension View {
     func cardStyle() -> some View {
-        padding(16)
+        padding(17)
             .background(
-                Color(.secondarySystemGroupedBackground),
-                in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(XiaohaPalette.card)
+                    .shadow(color: Color.black.opacity(0.035), radius: 12, x: 0, y: 4)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(Color.white.opacity(0.85), lineWidth: 1)
             )
     }
 }
@@ -430,7 +459,7 @@ private struct PulsingDot: View {
 
     var body: some View {
         Circle()
-            .fill(Color.cyan)
+            .fill(XiaohaPalette.cyan)
             .frame(width: 8, height: 8)
             .opacity(pulsing ? 0.25 : 1)
             .scaleEffect(pulsing ? 0.7 : 1)
@@ -501,7 +530,7 @@ private struct BindBatterySheet: View {
         HStack(spacing: 12) {
             Image(systemName: "wifi", variableValue: signalFraction(item.rssi))
                 .font(.title3)
-                .foregroundStyle(.cyan)
+                .foregroundStyle(XiaohaPalette.cyan)
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.devicePrefix)
