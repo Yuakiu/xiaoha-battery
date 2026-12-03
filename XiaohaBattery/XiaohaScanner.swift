@@ -69,6 +69,10 @@ final class XiaohaScanner: NSObject, ObservableObject {
     private var pausedForBackground = false
     private var appInBackground = false
     private var bindScanActive = false
+    /// Last percent logged per battery during the current bind scan, so the
+    /// diagnostic log records first sightings and SOC changes only instead
+    /// of every advertisement (see publishLocked).
+    private var bindLogPercents: [String: Int] = [:]
     /// Continuous filtered scan held while backgrounded (replaces the
     /// window cycle there — see setAppInBackground).
     private var backgroundScanActive = false
@@ -236,6 +240,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
             guard let self else { return }
             self.bindScanActive = true
             self.bindCandidates = [:]
+            self.bindLogPercents = [:]
             self.publishDiscoveredLocked()
             self.syncScanLocked()
         }
@@ -485,7 +490,18 @@ final class XiaohaScanner: NSObject, ObservableObject {
         } else {
             publishSource = "直接"
         }
-        XiaohaLog.event("发布读数 \(reading.devicePrefix) SOC \(reading.percent)% RSSI \(reading.rssi)（来源：\(publishSource)）")
+        if publishSource == "绑定扫描" {
+            // Bind scan publishes every advertisement it hears; logging each
+            // one floods the ring within minutes and evicts the events that
+            // matter. Log only a battery's first sighting in this bind
+            // session and its SOC changes.
+            if bindLogPercents[reading.devicePrefix] != reading.percent {
+                bindLogPercents[reading.devicePrefix] = reading.percent
+                XiaohaLog.event("发布读数 \(reading.devicePrefix) SOC \(reading.percent)% RSSI \(reading.rssi)（来源：\(publishSource)）")
+            }
+        } else {
+            XiaohaLog.event("发布读数 \(reading.devicePrefix) SOC \(reading.percent)% RSSI \(reading.rssi)（来源：\(publishSource)）")
+        }
         // Single funnel for every published reading — foreground window
         // results and background advertisement wakes alike — so the Live
         // Activity update below is always reached. A successful reading
@@ -771,7 +787,8 @@ extension XiaohaScanner {
 /// serial queue.
 final class XiaohaLog {
     private static let storageKey = "xiaoha.diaglog.v1"
-    private static let maxEntries = 400
+    private static let lastDayKey = "xiaoha.diaglog.lastday"
+    private static let maxEntries = 1000
 
     private static let queue = DispatchQueue(label: "com.wxrjxb.xiaoha-battery.diaglog")
     private static var entries: [String] =
@@ -783,12 +800,27 @@ final class XiaohaLog {
         return formatter
     }()
 
+    private static let dayFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter
+    }()
+
     private init() {}
 
-    /// Append one event, stamped with the current local time.
+    /// Append one event, stamped with the current local time. When the
+    /// calendar day changes, a "—— yyyy-MM-dd ——" separator line is
+    /// inserted first so overnight stretches stay attributable (entries
+    /// themselves only carry a time of day).
     static func event(_ text: String) {
         queue.async {
-            let line = "\(timeFormatter.string(from: Date())) \(text)"
+            let now = Date()
+            let today = dayFormatter.string(from: now)
+            if UserDefaults.standard.string(forKey: lastDayKey) != today {
+                UserDefaults.standard.set(today, forKey: lastDayKey)
+                entries.append("—— \(today) ——")
+            }
+            let line = "\(timeFormatter.string(from: now)) \(text)"
             entries.append(line)
             if entries.count > maxEntries {
                 entries.removeFirst(entries.count - maxEntries)
@@ -807,6 +839,7 @@ final class XiaohaLog {
         queue.async {
             entries = []
             UserDefaults.standard.removeObject(forKey: storageKey)
+            UserDefaults.standard.removeObject(forKey: lastDayKey)
         }
     }
 }
