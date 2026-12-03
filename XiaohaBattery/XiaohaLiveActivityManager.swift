@@ -42,6 +42,10 @@ final class XiaohaLiveActivityManager {
     /// carry a staleDate proportional to how often fresh data is due.
     var staleIntervalProvider: (() -> TimeInterval)?
 
+    /// Supplies the user's compact Dynamic Island style (0 = icon +
+    /// percent, 1 = percent only), stamped into every pushed state.
+    var compactStyleProvider: (() -> Int)?
+
     private var hasActivity = false
     private var lastState: XiaohaBatteryAttributes.ContentState?
     private var lastUpdateAt: Date = .distantPast
@@ -84,6 +88,15 @@ final class XiaohaLiveActivityManager {
         }
     }
 
+    /// Re-push the current state with the latest compact style after the
+    /// user changes the setting, so the island restyles immediately
+    /// instead of waiting for the next reading.
+    func refreshAppearance() {
+        if #available(iOS 16.2, *) {
+            refreshAppearanceAvailable()
+        }
+    }
+
     // MARK: - iOS 16.2+ implementation
 
     @available(iOS 16.2, *)
@@ -95,7 +108,8 @@ final class XiaohaLiveActivityManager {
             percent: reading.percent,
             devicePrefix: reading.devicePrefix,
             rssi: reading.rssi,
-            updatedAt: reading.observedAt
+            updatedAt: reading.observedAt,
+            compactStyle: compactStyleProvider?() ?? 0
         )
         // The provider returns the final stale window (1.5x the base
         // scan interval, pre-clamped to 90–300s); keep it within sane
@@ -107,12 +121,13 @@ final class XiaohaLiveActivityManager {
         if let activity = usableActivity() {
             setActive(true)
             let percentChanged = lastState?.percent != reading.percent
+            let styleChanged = lastState?.compactStyle != state.compactStyle
             let throttleElapsed = Date().timeIntervalSince(lastUpdateAt) >= 60
             // A reading that arrives once the displayed content is stale
             // (or about to be) must always push, so freshness recovers
             // immediately instead of waiting out the throttle.
             let staleDue = Date() >= nextStaleAt
-            guard percentChanged || throttleElapsed || staleDue else { return }
+            guard percentChanged || styleChanged || throttleElapsed || staleDue else { return }
             lastState = state
             lastUpdateAt = Date()
             nextStaleAt = staleDate
@@ -155,6 +170,25 @@ final class XiaohaLiveActivityManager {
                 XiaohaLog.event("灵动岛启动失败：\(error.localizedDescription)")
                 setActive(false)
             }
+        }
+    }
+
+    @available(iOS 16.2, *)
+    private func refreshAppearanceAvailable() {
+        guard let activity = usableActivity(), var state = lastState else { return }
+        let style = compactStyleProvider?() ?? 0
+        guard state.compactStyle != style else { return }
+        state.compactStyle = style
+        lastState = state
+        lastUpdateAt = Date()
+        // Keep the existing freshness deadline; if it already passed, the
+        // content is stale anyway, so a short grace keeps the restyle
+        // from racing the stale rendering.
+        let staleDate = nextStaleAt > Date() ? nextStaleAt : Date().addingTimeInterval(60)
+        let content = ActivityContent(state: state, staleDate: staleDate)
+        XiaohaLog.event("灵动岛样式切换：\(style == 0 ? "图标+电量" : "只显电量")")
+        Task {
+            await activity.update(content)
         }
     }
 

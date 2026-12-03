@@ -280,6 +280,21 @@ struct ContentView: View {
                         .foregroundStyle(.primary)
                         .disabled(scanner.isWindowScanning)
                     }
+
+                    Divider()
+
+                    // 灵动岛紧凑样式：图标+电量 / 只显电量，切换后立即重推
+                    HStack {
+                        Label("灵动岛样式", systemImage: "capsule.portrait")
+                            .font(.subheadline)
+                        Spacer()
+                        Picker("灵动岛样式", selection: $scanner.compactStyle) {
+                            Text("图标+电量").tag(0)
+                            Text("只显电量").tag(1)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(width: 180)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

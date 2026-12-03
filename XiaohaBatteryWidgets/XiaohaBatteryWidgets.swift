@@ -60,9 +60,14 @@ struct XiaohaLiveActivityWidget: Widget {
                     .foregroundStyle(.secondary)
                 }
             } compactLeading: {
-                Label("小哈", systemImage: "bolt.batteryblock")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.cyan)
+                // Style 0 keeps just the battery glyph (the "小哈" text is
+                // gone, so the pill stays narrow); style 1 leaves the
+                // leading side empty so only the percent shows.
+                if context.state.compactStyle == 0 {
+                    Image(systemName: "bolt.batteryblock")
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(.cyan)
+                }
             } compactTrailing: {
                 Text("\(context.state.percent)%")
                     .font(.caption.weight(.bold).monospacedDigit())

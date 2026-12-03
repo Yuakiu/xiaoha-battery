@@ -48,6 +48,17 @@ final class XiaohaScanner: NSObject, ObservableObject {
             applySettings()
         }
     }
+    /// Compact Dynamic Island style: 0 = icon + percent, 1 = percent only.
+    /// Carried into every Live Activity state; changing it re-pushes the
+    /// current state so the island restyles immediately.
+    @Published var compactStyle: Int {
+        didSet {
+            let clamped = min(max(compactStyle, 0), 1)
+            if clamped != compactStyle { compactStyle = clamped }
+            defaults.set(clamped, forKey: Keys.compactStyle)
+            liveActivityManager.refreshAppearance()
+        }
+    }
     @Published private(set) var boundPrefix: String?
     @Published private(set) var boundDeviceID: String?
 
@@ -56,6 +67,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
         static let interval = "xiaoha.scanIntervalSec"
         static let boundPrefix = "xiaoha.boundPrefix"
         static let boundDeviceID = "xiaoha.boundDeviceID"
+        static let compactStyle = "xiaoha.compactStyle"
     }
 
     private let defaults = UserDefaults.standard
@@ -113,6 +125,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
     override init() {
         let storedInterval = defaults.object(forKey: Keys.interval) as? Int ?? 20
         intervalSec = min(max(storedInterval, 15), 180)
+        compactStyle = min(max(defaults.object(forKey: Keys.compactStyle) as? Int ?? 0, 0), 1)
         xiaohaEnabled = defaults.bool(forKey: Keys.enabled)
         boundPrefix = defaults.string(forKey: Keys.boundPrefix)
         boundDeviceID = defaults.string(forKey: Keys.boundDeviceID)
@@ -150,6 +163,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
                 }
                 return min(max(self.intervalLocked * 1.5, 90), 300)
             }
+        }
+        liveActivityManager.compactStyleProvider = { [weak self] in
+            self?.compactStyle ?? 0
         }
         // didSet does not fire for values assigned in init — apply the
         // persisted settings (and any saved binding) once explicitly.

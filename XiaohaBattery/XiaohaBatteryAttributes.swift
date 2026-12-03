@@ -22,6 +22,32 @@ struct XiaohaBatteryAttributes: ActivityAttributes {
         var rssi: Int
         /// When the reading was observed.
         var updatedAt: Date
+        /// Compact Dynamic Island style chosen in the app:
+        /// 0 = icon + percent, 1 = percent only.
+        var compactStyle: Int = 0
+
+        init(percent: Int, devicePrefix: String, rssi: Int, updatedAt: Date, compactStyle: Int = 0) {
+            self.percent = percent
+            self.devicePrefix = devicePrefix
+            self.rssi = rssi
+            self.updatedAt = updatedAt
+            self.compactStyle = compactStyle
+        }
+
+        private enum CodingKeys: String, CodingKey {
+            case percent, devicePrefix, rssi, updatedAt, compactStyle
+        }
+
+        /// Tolerant decode: states written by app versions predating
+        /// compactStyle have no such key and fall back to style 0.
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            percent = try container.decode(Int.self, forKey: .percent)
+            devicePrefix = try container.decode(String.self, forKey: .devicePrefix)
+            rssi = try container.decode(Int.self, forKey: .rssi)
+            updatedAt = try container.decode(Date.self, forKey: .updatedAt)
+            compactStyle = try container.decodeIfPresent(Int.self, forKey: .compactStyle) ?? 0
+        }
     }
 
     /// Static label shown with the activity.
