@@ -309,6 +309,32 @@ struct ContentView: View {
                         .pickerStyle(.segmented)
                         .frame(width: 180)
                     }
+
+                    Divider()
+
+                    // 紧凑形态图标大小：8–16pt，调整后立即重推生效
+                    HStack {
+                        Label("图标大小", systemImage: "bolt.batteryblock")
+                            .font(.subheadline)
+                        Spacer()
+                        Text("\(Int(scanner.compactIconSize)) pt")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Stepper("", value: $scanner.compactIconSize, in: 8...16, step: 1)
+                            .labelsHidden()
+                    }
+
+                    // 紧凑形态数字大小：9–16pt，调整后立即重推生效
+                    HStack {
+                        Label("数字大小", systemImage: "textformat.size")
+                            .font(.subheadline)
+                        Spacer()
+                        Text("\(Int(scanner.compactFontSize)) pt")
+                            .font(.subheadline.monospacedDigit())
+                            .foregroundStyle(.secondary)
+                        Stepper("", value: $scanner.compactFontSize, in: 9...16, step: 1)
+                            .labelsHidden()
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

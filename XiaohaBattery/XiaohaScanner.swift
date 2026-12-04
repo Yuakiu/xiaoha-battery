@@ -59,6 +59,24 @@ final class XiaohaScanner: NSObject, ObservableObject {
             liveActivityManager.refreshAppearance()
         }
     }
+    /// Compact island icon point size (8...16, default 10) and number
+    /// point size (9...16, default 11); persisted and re-pushed live.
+    @Published var compactIconSize: Double {
+        didSet {
+            let clamped = min(max(compactIconSize, 8), 16)
+            if clamped != compactIconSize { compactIconSize = clamped }
+            defaults.set(clamped, forKey: Keys.compactIconSize)
+            liveActivityManager.refreshAppearance()
+        }
+    }
+    @Published var compactFontSize: Double {
+        didSet {
+            let clamped = min(max(compactFontSize, 9), 16)
+            if clamped != compactFontSize { compactFontSize = clamped }
+            defaults.set(clamped, forKey: Keys.compactFontSize)
+            liveActivityManager.refreshAppearance()
+        }
+    }
     @Published private(set) var boundPrefix: String?
     @Published private(set) var boundDeviceID: String?
 
@@ -68,6 +86,8 @@ final class XiaohaScanner: NSObject, ObservableObject {
         static let boundPrefix = "xiaoha.boundPrefix"
         static let boundDeviceID = "xiaoha.boundDeviceID"
         static let compactStyle = "xiaoha.compactStyle"
+        static let compactIconSize = "xiaoha.compactIconSize"
+        static let compactFontSize = "xiaoha.compactFontSize"
     }
 
     private let defaults = UserDefaults.standard
@@ -126,6 +146,8 @@ final class XiaohaScanner: NSObject, ObservableObject {
         let storedInterval = defaults.object(forKey: Keys.interval) as? Int ?? 20
         intervalSec = min(max(storedInterval, 15), 180)
         compactStyle = min(max(defaults.object(forKey: Keys.compactStyle) as? Int ?? 0, 0), 1)
+        compactIconSize = min(max(defaults.object(forKey: Keys.compactIconSize) as? Double ?? 10, 8), 16)
+        compactFontSize = min(max(defaults.object(forKey: Keys.compactFontSize) as? Double ?? 11, 9), 16)
         xiaohaEnabled = defaults.bool(forKey: Keys.enabled)
         boundPrefix = defaults.string(forKey: Keys.boundPrefix)
         boundDeviceID = defaults.string(forKey: Keys.boundDeviceID)
@@ -166,6 +188,9 @@ final class XiaohaScanner: NSObject, ObservableObject {
         }
         liveActivityManager.compactStyleProvider = { [weak self] in
             self?.compactStyle ?? 0
+        }
+        liveActivityManager.compactSizeProvider = { [weak self] in
+            (icon: self?.compactIconSize ?? 10, font: self?.compactFontSize ?? 11)
         }
         // didSet does not fire for values assigned in init — apply the
         // persisted settings (and any saved binding) once explicitly.

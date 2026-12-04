@@ -65,12 +65,12 @@ struct XiaohaLiveActivityWidget: Widget {
                 // leading side empty so only the percent shows.
                 if context.state.compactStyle == 0 {
                     Image(systemName: "bolt.batteryblock")
-                        .font(.system(size: 10, weight: .semibold))
+                        .font(.system(size: context.state.compactIconSize, weight: .semibold))
                         .foregroundStyle(.cyan)
                 }
             } compactTrailing: {
                 Text("\(context.state.percent)")
-                    .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                    .font(.system(size: context.state.compactFontSize, weight: .semibold).monospacedDigit())
                     .foregroundStyle(percentColor(percent: context.state.percent, isStale: activityIsStale(context)))
             } minimal: {
                 Image(systemName: batterySymbolName(for: context.state.percent))

@@ -46,6 +46,10 @@ final class XiaohaLiveActivityManager {
     /// percent, 1 = percent only), stamped into every pushed state.
     var compactStyleProvider: (() -> Int)?
 
+    /// Supplies the user's compact icon / number point sizes, stamped
+    /// into every pushed state alongside the style.
+    var compactSizeProvider: (() -> (icon: Double, font: Double))?
+
     private var hasActivity = false
     private var lastState: XiaohaBatteryAttributes.ContentState?
     private var lastUpdateAt: Date = .distantPast
@@ -104,12 +108,15 @@ final class XiaohaLiveActivityManager {
         ensureActivityObserver()
         guard ActivityAuthorizationInfo().areActivitiesEnabled else { return }
 
+        let sizes = compactSizeProvider?() ?? (icon: 10, font: 11)
         let state = XiaohaBatteryAttributes.ContentState(
             percent: reading.percent,
             devicePrefix: reading.devicePrefix,
             rssi: reading.rssi,
             updatedAt: reading.observedAt,
-            compactStyle: compactStyleProvider?() ?? 0
+            compactStyle: compactStyleProvider?() ?? 0,
+            compactIconSize: sizes.icon,
+            compactFontSize: sizes.font
         )
         // The provider returns the final stale window (1.5x the base
         // scan interval, pre-clamped to 90–300s); keep it within sane
@@ -122,6 +129,8 @@ final class XiaohaLiveActivityManager {
             setActive(true)
             let percentChanged = lastState?.percent != reading.percent
             let styleChanged = lastState?.compactStyle != state.compactStyle
+                || lastState?.compactIconSize != state.compactIconSize
+                || lastState?.compactFontSize != state.compactFontSize
             let throttleElapsed = Date().timeIntervalSince(lastUpdateAt) >= 60
             // A reading that arrives once the displayed content is stale
             // (or about to be) must always push, so freshness recovers
@@ -177,8 +186,13 @@ final class XiaohaLiveActivityManager {
     private func refreshAppearanceAvailable() {
         guard let activity = usableActivity(), var state = lastState else { return }
         let style = compactStyleProvider?() ?? 0
-        guard state.compactStyle != style else { return }
+        let sizes = compactSizeProvider?() ?? (icon: 10, font: 11)
+        guard state.compactStyle != style
+            || state.compactIconSize != sizes.icon
+            || state.compactFontSize != sizes.font else { return }
         state.compactStyle = style
+        state.compactIconSize = sizes.icon
+        state.compactFontSize = sizes.font
         lastState = state
         lastUpdateAt = Date()
         // Keep the existing freshness deadline; if it already passed, the

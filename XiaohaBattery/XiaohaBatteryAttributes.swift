@@ -25,17 +25,23 @@ struct XiaohaBatteryAttributes: ActivityAttributes {
         /// Compact Dynamic Island style chosen in the app:
         /// 0 = icon + percent, 1 = percent only.
         var compactStyle: Int = 0
+        /// Compact leading icon point size (user-adjustable, 8...16).
+        var compactIconSize: Double = 10
+        /// Compact trailing number point size (user-adjustable, 9...16).
+        var compactFontSize: Double = 11
 
-        init(percent: Int, devicePrefix: String, rssi: Int, updatedAt: Date, compactStyle: Int = 0) {
+        init(percent: Int, devicePrefix: String, rssi: Int, updatedAt: Date, compactStyle: Int = 0, compactIconSize: Double = 10, compactFontSize: Double = 11) {
             self.percent = percent
             self.devicePrefix = devicePrefix
             self.rssi = rssi
             self.updatedAt = updatedAt
             self.compactStyle = compactStyle
+            self.compactIconSize = compactIconSize
+            self.compactFontSize = compactFontSize
         }
 
         private enum CodingKeys: String, CodingKey {
-            case percent, devicePrefix, rssi, updatedAt, compactStyle
+            case percent, devicePrefix, rssi, updatedAt, compactStyle, compactIconSize, compactFontSize
         }
 
         /// Tolerant decode: states written by app versions predating
@@ -47,6 +53,8 @@ struct XiaohaBatteryAttributes: ActivityAttributes {
             rssi = try container.decode(Int.self, forKey: .rssi)
             updatedAt = try container.decode(Date.self, forKey: .updatedAt)
             compactStyle = try container.decodeIfPresent(Int.self, forKey: .compactStyle) ?? 0
+            compactIconSize = try container.decodeIfPresent(Double.self, forKey: .compactIconSize) ?? 10
+            compactFontSize = try container.decodeIfPresent(Double.self, forKey: .compactFontSize) ?? 11
         }
     }
 
