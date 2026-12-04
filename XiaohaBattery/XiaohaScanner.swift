@@ -74,7 +74,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
 
     // MARK: - CoreBluetooth / scanner state (touched only on `queue`)
 
-    private let queue = DispatchQueue(label: "com.wxrjxb.xiaoha-battery.ble")
+    private let queue = DispatchQueue(label: "com.xiaoha.battery.ble")
     private var central: CBCentralManager!
 
     private var windowActive = false
@@ -135,7 +135,7 @@ final class XiaohaScanner: NSObject, ObservableObject {
             // Opt into state preservation/restoration: if iOS terminates
             // the app while it is backgrounded, it relaunches us for BLE
             // events and hands the scan back via willRestoreState.
-            CBCentralManagerOptionRestoreIdentifierKey: "com.wxrjxb.xiaoha-battery.central-restore"
+            CBCentralManagerOptionRestoreIdentifierKey: "com.xiaoha.battery.central-restore"
         ])
         liveActivityManager.onActivityStateChange = { [weak self] active in
             DispatchQueue.main.async {
@@ -806,7 +806,7 @@ final class XiaohaLog {
     private static let lastDayKey = "xiaoha.diaglog.lastday"
     private static let maxEntries = 1000
 
-    private static let queue = DispatchQueue(label: "com.wxrjxb.xiaoha-battery.diaglog")
+    private static let queue = DispatchQueue(label: "com.xiaoha.battery.diaglog")
     private static var entries: [String] =
         UserDefaults.standard.stringArray(forKey: storageKey) ?? []
 
