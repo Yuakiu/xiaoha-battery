@@ -31,6 +31,10 @@ struct ContentView: View {
                     bindingSection
                     diagnosticsSection
                     footerCard
+                    Text(appVersionText)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .center)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -394,6 +398,13 @@ struct ContentView: View {
     }
 
     // MARK: - Footer
+
+    private var appVersionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "版本 \(version)（build \(build)）"
+    }
 
     private var footerCard: some View {
         VStack(alignment: .leading, spacing: 6) {
